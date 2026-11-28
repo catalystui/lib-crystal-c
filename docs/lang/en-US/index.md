@@ -1,1 +1,74 @@
+<div style="text-align:center;padding:1.4rem 0.65rem 1.15rem;margin-bottom:1.2rem;border-bottom:1px solid color-mix(in srgb, currentColor 15%, transparent);">
+
 # Crystal
+
+<p style="font-size:1.22em;font-weight:600;line-height:1.4;margin:0.75rem 0 0.35rem;">The universal translator between computers and people.</p>
+<p style="font-style:italic;opacity:0.85;margin:0 0 1.2rem;">The native windowing ABI for CatalystUI.</p>
+
+<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.4rem;margin:0.4rem auto 1.2rem;">
+<a href="https://github.com/catalystui/lib-crystal-c/blob/main/LICENSE"><img style="display:block;width:auto;height:20px;max-width:100% !important;padding:0 !important;margin:0;" src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square&amp;logo=apache&amp;logoColor=white" alt="License: Apache-2.0"></a>
+<img style="display:block;width:auto;height:20px;max-width:100% !important;padding:0 !important;margin:0;" src="https://img.shields.io/badge/Interface-C%20ABI-00599C?style=flat-square&amp;logo=c&amp;logoColor=white" alt="Interface: C ABI">
+<img style="display:block;width:auto;height:20px;max-width:100% !important;padding:0 !important;margin:0;" src="https://img.shields.io/badge/Build-CMake%204.3%2B-064F8C?style=flat-square&amp;logo=cmake&amp;logoColor=white" alt="Build: CMake 4.3+">
+<a href="https://github.com/catalystui/lib-crystal-c/commits/main"><img style="display:block;width:auto;height:20px;max-width:100% !important;padding:0 !important;margin:0;" src="https://img.shields.io/github/last-commit/catalystui/lib-crystal-c/main?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Last commit"></a>
+<a href="https://github.com/catalystui/lib-crystal-c/actions/workflows/compile.yml"><img style="display:block;width:auto;height:20px;max-width:100% !important;padding:0 !important;margin:0;" src="https://img.shields.io/github/actions/workflow/status/catalystui/lib-crystal-c/compile.yml?branch=main&amp;style=flat-square&amp;logo=github&amp;logoColor=white" alt="Compile status"></a>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.5rem 1.35rem;font-weight:600;margin:0.5rem 0 0.2rem;">
+
+[View source on GitHub](https://github.com/catalystui/lib-crystal-c)
+
+
+</div>
+</div>
+
+Crystal implements Layer 2: Window of the CatalystUI model. It will expose portable windowing and system interaction contracts using Core's foundational representations and applicable Aether native system capabilities. Rendering and higher-level UI components belong to other layers.
+
+> [!NOTE]
+> Crystal is in early development (1.0.0-alpha.1). The build infrastructure and Core dependency integration are in place; native windowing modules are not yet implemented.
+
+## Getting Started
+
+You'll need Git, **CMake 4.3 or later**, and a C/C++ toolchain for your target.
+
+Clone Crystal and list the available build presets:
+
+```powershell
+git clone --recurse-submodules https://github.com/catalystui/lib-crystal-c.git
+Set-Location lib-crystal-c
+cmake --list-presets
+```
+
+For example, on an Apple Silicon Mac with the required Xcode toolchain:
+
+```powershell
+cmake --preset aclang17-darwin24.6-arm64
+cmake --build --preset aclang17-darwin24.6-arm64-release
+```
+
+Already cloned? Run `git submodule update --init --recursive` to initialize the shared build infrastructure. CMake retrieves the pinned Core revision automatically when no Core targets have been provided by the parent project. Presets depend on the installed toolchain and do not guarantee runtime support.
+
+The [compile workflow](https://github.com/catalystui/lib-crystal-c/actions/workflows/compile.yml) provides the repository's configured build checks.
+
+### Core dependency
+
+Crystal uses the same Core dependency conventions as Aether: parent-provided targets take precedence, otherwise CMake retrieves the pinned revision using `FetchContent`. To develop against an existing Core checkout, initialize its `cmake` submodule and configure Crystal with:
+
+```powershell
+cmake --preset aclang17-darwin24.6-arm64 "-DFETCHCONTENT_SOURCE_DIR_CATALYSTCORE=$((Resolve-Path ../lib-core-c).Path)"
+```
+
+Alternatively, select an installed Core package for a compatible target, configuration, and toolchain:
+
+```powershell
+cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
+```
+
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. Core targets are available during configuration; no Crystal binary is produced until a windowing module is implemented. Aether will be consumed through its CMake targets when required by a Crystal module.
+
+## AI-Assisted Development
+
+Crystal is developed with AI assistance under human direction. The owner defines the model, requirements, and design decisions. All contributions follow the same correctness, maintainability, attribution, and licensing expectations; AI-assisted code is not necessarily reviewed independently line by line.
+
+## License
+
+Crystal is licensed under the [Apache License 2.0](https://github.com/catalystui/lib-crystal-c/blob/main/LICENSE).
