@@ -71,7 +71,7 @@ The [compile workflow](https://github.com/catalystui/lib-crystal-c/actions/workf
 Crystal uses the same Core dependency conventions as Aether: parent-provided targets take precedence, otherwise CMake retrieves the pinned revision using `FetchContent`. To develop against an existing Core checkout, initialize its `cmake` submodule and configure Crystal with:
 
 ```powershell
-cmake --preset aclang17-darwin24.6-arm64 "-DFETCHCONTENT_SOURCE_DIR_CATALYSTCORE=$((Resolve-Path ../lib-core-c).Path)"
+cmake --preset aclang17-darwin24.6-arm64 "-DFETCHCONTENT_SOURCE_DIR_CATALYST-CORE=$((Resolve-Path ../lib-core-c).Path)"
 ```
 
 Alternatively, select an installed Core package for a compatible target, configuration, and toolchain:
