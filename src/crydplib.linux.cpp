@@ -6,19 +6,31 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <limits.h>
+#include <linux/limits.h>
 
 #if CRYDPLIB_HAS_X11
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
-#include <cfloat>
 #include <X11/extensions/Xrandr.h>
-#include <stdlib.h>
 #endif
 
 using namespace catalyst;
 
 #if CRYDPLIB_HAS_X11
+
+extern "C" char** environ;
+
+static BOOL crydp_wayland_session() {
+    const ASCII prefix = (ASCII) "WAYLAND_DISPLAY=";
+    const NUINT length = catte_ascii_length(prefix);
+    for (char** entry = environ; entry && *entry; ++entry) {
+        ASCII value = (ASCII) *entry;
+        if (catte_ascii_length(value) > length && catmm_compare(value, prefix, length) == 0) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
 
 static const XRRModeInfo* crydp_x11_mode(const XRRScreenResources* resources, RRMode id) {
     for (int i = 0; i < resources->nmode; ++i) {
@@ -29,21 +41,111 @@ static const XRRModeInfo* crydp_x11_mode(const XRRScreenResources* resources, RR
     return 0;
 }
 
-static DOUBLE crydp_x11_scale(Display* connection) {
-    const char* value = XGetDefault(connection, "Xft", "dpi");
+/* Xft.dpi is a positive ASCII decimal resource, optionally in scientific notation. */
+static DOUBLE crydp_x11_dpi(ASCII value) {
     if (!value) {
         return 0.0;
     }
-    char* end = 0;
-    errno = 0;
-    double dpi = strtod(value, &end);
-    if (errno || end == value || !(dpi > 0.0 && dpi <= DBL_MAX)) {
+    while (*value == ' ' || (*value >= '\t' && *value <= '\r')) {
+        ++value;
+    }
+    if (*value == '+') {
+        ++value;
+    }
+
+    // Accumulate a normalized decimal significand, keeping its decimal order separately.
+    DOUBLE dpi = 0.0;
+    DOUBLE place = 1.0;
+    NINT exponent = 0;
+    BOOL fractional = FALSE;
+    BOOL digits = FALSE;
+    while ((*value >= '0' && *value <= '9') || (*value == '.' && !fractional)) {
+        if (*value == '.') {
+            fractional = TRUE;
+        } else {
+            digits = TRUE;
+            BYTE digit = (BYTE) (*value - '0');
+            if (dpi == 0.0) {
+                if (fractional) {
+                    if (exponent == CATALYST_NINT_MIN) {
+                        return 0.0;
+                    }
+                    --exponent;
+                }
+                dpi = (DOUBLE) digit;
+            } else {
+                if (!fractional) {
+                    if (exponent == CATALYST_NINT_MAX) {
+                        return 0.0;
+                    }
+                    ++exponent;
+                }
+                place /= 10.0;
+                dpi += (DOUBLE) digit * place;
+            }
+        }
+        ++value;
+    }
+    if (!digits || dpi == 0.0) {
         return 0.0;
     }
-    while (*end == ' ' || *end == '\t' || *end == '\n') {
-        ++end;
+
+    if (*value == 'e' || *value == 'E') {
+        ++value;
+        BOOL negative = *value == '-' ? TRUE : FALSE;
+        if (*value == '+' || *value == '-') {
+            ++value;
+        }
+        if (*value < '0' || *value > '9') {
+            return 0.0;
+        }
+        NINT adjustment = 0;
+        while (*value >= '0' && *value <= '9') {
+            NINT digit = (NINT) (*value - '0');
+            if (adjustment > (CATALYST_NINT_MAX - digit) / 10) {
+                return 0.0;
+            }
+            adjustment = adjustment * 10 + digit;
+            ++value;
+        }
+        if (negative) {
+            if (exponent < CATALYST_NINT_MIN + adjustment) {
+                return 0.0;
+            }
+            exponent -= adjustment;
+        } else {
+            if (exponent > CATALYST_NINT_MAX - adjustment) {
+                return 0.0;
+            }
+            exponent += adjustment;
+        }
     }
-    return *end ? 0.0 : (DOUBLE) dpi / 96.0;
+    while (*value == ' ' || *value == '\t' || *value == '\n') {
+        ++value;
+    }
+    if (*value || exponent < -308 || exponent > 308) {
+        return 0.0;
+    }
+
+    // CATALYST_DOUBLE guarantees IEEE 754 binary64.
+    const DOUBLE maximum = 1.7976931348623157e308;
+    const DOUBLE minimum = 2.2250738585072014e-308;
+    while (exponent > 0) {
+        if (dpi > maximum / 10.0) {
+            return 0.0;
+        }
+        dpi *= 10.0;
+        --exponent;
+    }
+    while (exponent < 0) {
+        dpi /= 10.0;
+        ++exponent;
+    }
+    return dpi >= minimum && dpi <= maximum ? dpi : 0.0;
+}
+
+static DOUBLE crydp_x11_scale(Display* connection) {
+    return crydp_x11_dpi((ASCII) XGetDefault(connection, "Xft", "dpi")) / 96.0;
 }
 
 static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
@@ -134,8 +236,7 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRR
 RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) {
     /* XWayland outputs need not describe the physical desktop. Native
      * Wayland enumeration is a separate, not-yet-implemented backend. */
-    const char* wayland = getenv("WAYLAND_DISPLAY");
-    if (wayland && *wayland) {
+    if (crydp_wayland_session()) {
         return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x07, 0);
     }
     Display* connection = XOpenDisplay(0);

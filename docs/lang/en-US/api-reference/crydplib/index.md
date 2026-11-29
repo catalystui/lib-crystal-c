@@ -20,7 +20,7 @@ A partial warning returns a usable snapshot: unavailable numeric properties are 
 | --- | --- | --- |
 | Windows | Win32 monitor enumeration and current display settings. Scale via Shcore when available; raw DPI only for per-monitor-aware processes. | HMONITOR, SetupAPI and monitor registry data. |
 | macOS | AppKit and CoreGraphics, on the main thread. Physical size estimates independent of EDID; suspected 72 DPI fallback dimensions are rejected. | CGDirectDisplayID, matching IOKit display records by vendor, model and available serial. |
-| Linux / X11 | XRandR 1.3+, when enabled at build time; Xft DPI / 96 provides the scaling estimate when available. | Raw EDID operation reads a DRM connector's `edid` attribute; snapshots use the RandR output's EDID property. |
+| Linux / X11 | XRandR 1.3+, when enabled at build time; A positive, finite ASCII decimal Xft DPI resource (optionally scientific notation) / 96 provides the scaling estimate when available; malformed or out-of-range resources leave scaling unavailable. | Raw EDID operation reads a DRM connector's `edid` attribute; snapshots use the RandR output's EDID property. |
 | Linux / Wayland | Not implemented; a nonempty `WAYLAND_DISPLAY` environment variable prevents XWayland snapshot capture. | DRM connector path, independently of the windowing session. |
 | Other targets | Not implemented. | Not implemented. |
 
