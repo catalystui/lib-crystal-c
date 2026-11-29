@@ -25,4 +25,4 @@ catalyst::RESULT crydp_edid_names(CATMMLIB_POINTER native, CATALYST_NUINT native
 /* Copy native EDID bytes into caller storage, or report the required extent. */
 CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required);
 
-#endif
+#endif /* CRYDPLIB_INTERNAL_HPP */

@@ -8,34 +8,49 @@
 
 using namespace catalyst;
 
+/* Use explicit CATALYST_BOOL where Objective-C also defines BOOL. */
+
 static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGDirectDisplayID id) {
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(id);
-    if (!mode) return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x01, 0);
+    if (!mode) {
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x01, 0);
+    }
     size_t width = CGDisplayModeGetPixelWidth(mode);
     size_t height = CGDisplayModeGetPixelHeight(mode);
     DOUBLE refresh = (DOUBLE) CGDisplayModeGetRefreshRate(mode);
     CGDisplayModeRelease(mode);
-    if (!width || !height || width > CATALYST_UINT_MAX || height > CATALYST_UINT_MAX)
+    if (!width || !height || width > CATALYST_UINT_MAX || height > CATALYST_UINT_MAX) {
         return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x02, 0);
-    if (!CGDisplayIsActive(id)) return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x03, 0);
+    }
+    if (!CGDisplayIsActive(id)) {
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x03, 0);
+    }
 
     CRYDPLIB_DISPLAY display;
     catmm_fill(&display, 0, sizeof(display));
     CGRect bounds = CGDisplayBounds(id);
     display.x = (DOUBLE) bounds.origin.x;
     display.y = (DOUBLE) bounds.origin.y;
-    display.width = (CATALYST_UINT) width;
-    display.height = (CATALYST_UINT) height;
-    if (refresh > 0.0) display.refresh_rate = refresh;
+    display.width = (UINT) width;
+    display.height = (UINT) height;
+    if (refresh > 0.0) {
+        display.refresh_rate = refresh;
+    }
     DOUBLE rotation = (DOUBLE) CGDisplayRotation(id);
     display.orientation = crydp_orientation(rotation);
     if (display.orientation) {
-        if (rotation < 0.0) rotation += 360.0;
-        if (rotation == 360.0) rotation = 0.0;
+        if (rotation < 0.0) {
+            rotation += 360.0;
+        }
+        if (rotation == 360.0) {
+            rotation = 0.0;
+        }
         display.rotation = rotation;
     }
     DOUBLE scale = (DOUBLE) [screen backingScaleFactor];
-    if (scale > 0.0) display.scaling_factor = scale;
+    if (scale > 0.0) {
+        display.scaling_factor = scale;
+    }
     CGSize size = CGDisplayScreenSize(id);
     /* CoreGraphics may estimate millimeters from desktop bounds at 72 DPI.
      * Reject that fallback (allow for millimeter rounding), independently
@@ -43,14 +58,16 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     DOUBLE fallback_x = (DOUBLE) bounds.size.width * 25.4 / 72.0;
     DOUBLE fallback_y = (DOUBLE) bounds.size.height * 25.4 / 72.0;
     CATALYST_BOOL fallback = CATALYST_FALSE;
-    if ((DOUBLE) size.width >= fallback_x - 1.0 && (DOUBLE) size.width <= fallback_x + 1.0 && (DOUBLE) size.height >= fallback_y - 1.0 && (DOUBLE) size.height <= fallback_y + 1.0)
+    if ((DOUBLE) size.width >= fallback_x - 1.0 && (DOUBLE) size.width <= fallback_x + 1.0 && (DOUBLE) size.height >= fallback_y - 1.0 && (DOUBLE) size.height <= fallback_y + 1.0) {
         fallback = CATALYST_TRUE;
+    }
     if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT || display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
-        if ((DOUBLE) size.width >= fallback_y - 1.0 && (DOUBLE) size.width <= fallback_y + 1.0 && (DOUBLE) size.height >= fallback_x - 1.0 && (DOUBLE) size.height <= fallback_x + 1.0)
+        if ((DOUBLE) size.width >= fallback_y - 1.0 && (DOUBLE) size.width <= fallback_y + 1.0 && (DOUBLE) size.height >= fallback_x - 1.0 && (DOUBLE) size.height <= fallback_x + 1.0) {
             fallback = CATALYST_TRUE;
+        }
     }
     if (!fallback && size.width > 0 && size.height > 0) {
-        /* CGDisplayScreenSize is expressed in the display's unrotated axes. */
+        // CGDisplayScreenSize is expressed in the display's unrotated axes.
         DOUBLE mm_x = (DOUBLE) size.width;
         DOUBLE mm_y = (DOUBLE) size.height;
         if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT || display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
@@ -60,59 +77,82 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
         display.ppi = ((DOUBLE) width * 25.4 / mm_x + (DOUBLE) height * 25.4 / mm_y) / 2.0;
     }
 
-    CATALYST_ASCII_CODE_UNIT edid_name[14], manufacturer[4];
+    ASCII_CODE_UNIT edid_name[14], manufacturer[4];
     RESULT names = crydp_edid_names(&id, sizeof(id), edid_name, manufacturer);
-    if (CATALYST_STATUS_CODE_IS_ERROR(names.status) || CATALYST_STATUS_CODE_IS_FATAL(names.status))
+    if (status_code_is_error(names.status) || status_code_is_fatal(names.status)) {
         return RESULT(names.status, 0x13, 0x04, names.detail);
+    }
     UTF8 name = edid_name;
     NUINT length = 0;
     if (edid_name[0]) {
-        while (edid_name[length]) ++length;
+        while (edid_name[length]) {
+            ++length;
+        }
     } else if ([screen respondsToSelector:@selector(localizedName)]) {
         NSString* label = [screen valueForKey:@"localizedName"];
         const char* utf8 = [label UTF8String];
         if (utf8) {
             NSUInteger size = [label lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-            if (size > CATALYST_NUINT_MAX)
+            if (size > CATALYST_NUINT_MAX) {
                 return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x05, 0);
+            }
             name = (UTF8) utf8;
             length = (NUINT) size;
         }
     }
     RESULT appended = crydp_capture_append(capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
+    if (!status_code_is_success(appended.status)) {
         return RESULT(appended.status, 0x13, 0x06, appended.detail);
-    if (!length || !manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor)
+    }
+    if (!length || !manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor) {
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x07, 0);
+    }
     return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x08, 0);
 }
 
 RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
-    if (![NSThread isMainThread]) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, 0x13, 0x09, 0);
+    if (![NSThread isMainThread]) {
+        return RESULT(STATUS_CODE_ERROR_INVALID_STATE, 0x13, 0x09, 0);
+    }
     @autoreleasepool {
         NSArray* screens = [NSScreen screens];
         NSUInteger count = [screens count];
-        if (!count) return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0A, 0);
-        if (count > CATALYST_NUINT_MAX)
+        if (!count) {
+            return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0A, 0);
+        }
+        if (count > CATALYST_NUINT_MAX) {
             return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x0B, 0);
+        }
         CGDirectDisplayID primary_id = CGMainDisplayID();
         RESULT result = crydp_capture_init(capture, primary ? (NUINT) 1 : (NUINT) count);
-        if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status))
+        if (!status_code_is_success(result.status)) {
             return RESULT(result.status, 0x13, 0x0C, result.detail);
+        }
         RESULT outcome(STATUS_CODE_SUCCESS, 0x13, 0x0D, 0);
         for (NSUInteger i = 0; i < count; ++i) {
             NSScreen* screen = [screens objectAtIndex:i];
             NSNumber* number = [[screen deviceDescription] objectForKey:@"NSScreenNumber"];
-            if (!number) return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x0E, 0);
+            if (!number) {
+                return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x0E, 0);
+            }
             CGDirectDisplayID id = (CGDirectDisplayID) [number unsignedIntValue];
-            if (primary && id != primary_id) continue;
+            if (primary && id != primary_id) {
+                continue;
+            }
             result = crydp_darwin_display(capture, screen, id);
-            if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status))
+            if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
                 return result;
-            if (CATALYST_STATUS_CODE_IS_WARNING(result.status)) outcome = result;
-            if (primary) break;
+            }
+            if (status_code_is_warning(result.status)) {
+                outcome = result;
+            }
+            if (primary) {
+                break;
+            }
         }
-        if (!capture->count) return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0F, 0);
+        if (!capture->count) {
+            return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0F, 0);
+        }
         return outcome;
     }
 }
@@ -124,8 +164,9 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
 static CATALYST_BOOL crydp_number(CFDictionaryRef info, CFStringRef key, uint32_t* value) {
     CFTypeRef field = CFDictionaryGetValue(info, key);
     SInt64 n = 0;
-    if (!field || CFGetTypeID(field) != CFNumberGetTypeID() || !CFNumberGetValue((CFNumberRef) field, kCFNumberSInt64Type, &n) || n < 0 || n > CATALYST_UINT_MAX)
+    if (!field || CFGetTypeID(field) != CFNumberGetTypeID() || !CFNumberGetValue((CFNumberRef) field, kCFNumberSInt64Type, &n) || n < 0 || n > CATALYST_UINT_MAX) {
         return CATALYST_FALSE;
+    }
     *value = (uint32_t) n;
     return CATALYST_TRUE;
 }
@@ -133,87 +174,125 @@ static CATALYST_BOOL crydp_number(CFDictionaryRef info, CFStringRef key, uint32_
 CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     *required = 0;
     CGDirectDisplayID id;
-    if (display_size != sizeof(id)) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x50, 0);
+    if (display_size != sizeof(id)) {
+        return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x50, 0);
+    }
     catmm_copy(&id, display, sizeof(id));
-    if (!id || !CGDisplayIsOnline(id)) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x51, 0);
+    if (!id || !CGDisplayIsOnline(id)) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x51, 0);
+    }
     uint32_t vendor = CGDisplayVendorNumber(id), product = CGDisplayModelNumber(id), serial = CGDisplaySerialNumber(id);
-    if (!vendor) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x52, 0);
+    if (!vendor) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x52, 0);
+    }
 
-    /* A model match alone must not select between indistinguishable displays. */
+    // A model match alone must not select between indistinguishable displays.
     uint32_t count = 0, actual = 0;
-    if (CGGetOnlineDisplayList(0, 0, &count) != kCGErrorSuccess || !count)
-        return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x53, 0);
-    if (count > CATALYST_NUINT_MAX / sizeof(CGDirectDisplayID))
-        return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x54, 0);
-    CATMMLIB_POINTERW memory = 0;
-    catalyst::RESULT allocated = catmm_alloc(&memory, (CATALYST_NUINT) count * sizeof(CGDirectDisplayID));
-    if (allocated.status != CATALYST_STATUS_CODE_SUCCESS)
-        return catalyst::RESULT(allocated.status, 0x05, 0x55, allocated.detail);
+    if (CGGetOnlineDisplayList(0, 0, &count) != kCGErrorSuccess || !count) {
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x53, 0);
+    }
+    if (count > CATALYST_NUINT_MAX / sizeof(CGDirectDisplayID)) {
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x54, 0);
+    }
+    POINTERW memory = 0;
+    RESULT allocated = catmm_alloc(&memory, (NUINT) count * sizeof(CGDirectDisplayID));
+    if (allocated.status != STATUS_CODE_SUCCESS) {
+        return RESULT(allocated.status, 0x05, 0x55, allocated.detail);
+    }
     CGDirectDisplayID* ids = (CGDirectDisplayID*) memory;
-    CATALYST_STATUS_CODE status = CATALYST_STATUS_CODE_SUCCESS;
-    if (CGGetOnlineDisplayList(count, ids, &actual) != kCGErrorSuccess || actual > count)
-        status = CATALYST_STATUS_CODE_ERROR_IO_ERROR;
-    else {
+    STATUS_CODE status = STATUS_CODE_SUCCESS;
+    if (CGGetOnlineDisplayList(count, ids, &actual) != kCGErrorSuccess || actual > count) {
+        status = STATUS_CODE_ERROR_IO_ERROR;
+    } else {
         CATALYST_BOOL present = CATALYST_FALSE;
         for (uint32_t j = 0; j < actual; ++j) {
-            if (ids[j] == id) present = CATALYST_TRUE;
-            else if (CGDisplayVendorNumber(ids[j]) == vendor && CGDisplayModelNumber(ids[j]) == product && (!serial || !CGDisplaySerialNumber(ids[j]) || CGDisplaySerialNumber(ids[j]) == serial)) {
-                status = CATALYST_STATUS_CODE_ERROR_INVALID_STATE; break;
+            if (ids[j] == id) {
+                present = CATALYST_TRUE;
+            } else if (CGDisplayVendorNumber(ids[j]) == vendor && CGDisplayModelNumber(ids[j]) == product && (!serial || !CGDisplaySerialNumber(ids[j]) || CGDisplaySerialNumber(ids[j]) == serial)) {
+                status = STATUS_CODE_ERROR_INVALID_STATE;
+                break;
             }
         }
-        if (status == CATALYST_STATUS_CODE_SUCCESS && !present) status = CATALYST_STATUS_CODE_ERROR_NOT_FOUND;
+        if (status == STATUS_CODE_SUCCESS && !present) {
+            status = STATUS_CODE_ERROR_NOT_FOUND;
+        }
     }
-    catalyst::RESULT released = catmm_free(memory);
-    if (released.status != CATALYST_STATUS_CODE_SUCCESS)
-        return catalyst::RESULT(released.status, 0x05, 0x56, released.detail);
-    if (status != CATALYST_STATUS_CODE_SUCCESS) return catalyst::RESULT(status, 0x05, 0x57, 0);
+    RESULT released = catmm_free(memory);
+    if (released.status != STATUS_CODE_SUCCESS) {
+        return RESULT(released.status, 0x05, 0x56, released.detail);
+    }
+    if (status != STATUS_CODE_SUCCESS) {
+        return RESULT(status, 0x05, 0x57, 0);
+    }
 
     CFMutableDictionaryRef matching = IOServiceMatching("IODisplayConnect");
-    if (!matching) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_ALLOCATION_FAILED, 0x05, 0x58, 0);
+    if (!matching) {
+        return RESULT(STATUS_CODE_ERROR_ALLOCATION_FAILED, 0x05, 0x58, 0);
+    }
     io_iterator_t iterator = 0;
-    if (IOServiceGetMatchingServices(kIOMasterPortDefault, matching, &iterator) != KERN_SUCCESS)
-        return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x59, 0);
+    if (IOServiceGetMatchingServices(kIOMasterPortDefault, matching, &iterator) != KERN_SUCCESS) {
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x59, 0);
+    }
     CFDictionaryRef match = 0;
     io_service_t service;
-    CATALYST_BYTE cleanup_operation = 0;
+    BYTE cleanup_operation = 0;
     while ((service = IOIteratorNext(iterator)) != 0) {
         CFDictionaryRef info = IODisplayCreateInfoDictionary(service, kIODisplayOnlyPreferredName);
         if (IOObjectRelease(service) != KERN_SUCCESS) {
-            if (info) CFRelease(info);
+            if (info) {
+                CFRelease(info);
+            }
             cleanup_operation = 0x5F;
             break;
         }
-        if (!info) continue;
+        if (!info) {
+            continue;
+        }
         uint32_t v = 0, p = 0, s = 0;
         if (!crydp_number(info, CFSTR("DisplayVendorID"), &v) || !crydp_number(info, CFSTR("DisplayProductID"), &p) || v != vendor || p != product || (serial && (!crydp_number(info, CFSTR("DisplaySerialNumber"), &s) || s != serial))) {
-            CFRelease(info); continue;
+            CFRelease(info);
+            continue;
         }
-        if (match) { CFRelease(info); status = CATALYST_STATUS_CODE_ERROR_INVALID_STATE; break; }
+        if (match) {
+            CFRelease(info);
+            status = STATUS_CODE_ERROR_INVALID_STATE;
+            break;
+        }
         match = info;
     }
-    if (IOObjectRelease(iterator) != KERN_SUCCESS && !cleanup_operation) cleanup_operation = 0x60;
-    if (cleanup_operation && status == CATALYST_STATUS_CODE_SUCCESS) {
-        if (match) CFRelease(match);
-        return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_IO_ERROR, 0x05, cleanup_operation, 0);
+    if (IOObjectRelease(iterator) != KERN_SUCCESS && !cleanup_operation) {
+        cleanup_operation = 0x60;
     }
-    if (status != CATALYST_STATUS_CODE_SUCCESS) {
-        if (match) CFRelease(match);
-        return catalyst::RESULT(status, 0x05, 0x5A, 0);
+    if (cleanup_operation && status == STATUS_CODE_SUCCESS) {
+        if (match) {
+            CFRelease(match);
+        }
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, cleanup_operation, 0);
     }
-    if (!match) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5B, 0);
+    if (status != STATUS_CODE_SUCCESS) {
+        if (match) {
+            CFRelease(match);
+        }
+        return RESULT(status, 0x05, 0x5A, 0);
+    }
+    if (!match) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5B, 0);
+    }
     CFTypeRef value = CFDictionaryGetValue(match, CFSTR("IODisplayEDID"));
-    catalyst::RESULT result;
-    if (!value) result = catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5C, 0);
-    else if (CFGetTypeID(value) != CFDataGetTypeID())
-        result = catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x5D, 0);
-    else {
+    RESULT result;
+    if (!value) {
+        result = RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5C, 0);
+    } else if (CFGetTypeID(value) != CFDataGetTypeID()) {
+        result = RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x5D, 0);
+    } else {
         CFDataRef data = (CFDataRef) value;
         CFIndex length = CFDataGetLength(data);
-        if (length < 0)
-            result = catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x5E, 0);
-        else result = crydp_copy_edid(CFDataGetBytePtr(data), (CATALYST_NUINT) length, output, capacity, required);
+        if (length < 0) {
+            result = RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x5E, 0);
+        } else {
+            result = crydp_copy_edid(CFDataGetBytePtr(data), (NUINT) length, output, capacity, required);
+        }
     }
     CFRelease(match);
     return result;
 }
-

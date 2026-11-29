@@ -1,5 +1,6 @@
 #include "crydplib.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <limits>
@@ -34,61 +35,93 @@ struct DisplayFixture {
     bool init(const char* path = 0) {
         (void) path;
 #if TARGET_PLATFORM_WIN32
-        POINT origin = {0, 0};
+        POINT origin = { 0, 0 };
         value = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
-        if (!value) return false;
+        if (!value) {
+            return false;
+        }
 #elif TARGET_PLATFORM_DARWIN
         value = CGMainDisplayID();
-        if (!value) return false;
+        if (!value) {
+            return false;
+        }
 #elif TARGET_PLATFORM_LINUX
         if (path) {
-            if (std::strlen(path) >= sizeof(value)) return false;
+            if (std::strlen(path) >= sizeof(value)) {
+                return false;
+            }
             std::strcpy(value, path);
         } else {
             DIR* dir = opendir("/sys/class/drm");
-            if (!dir) return false;
+            if (!dir) {
+                return false;
+            }
             value[0] = 0;
             struct dirent* entry;
             while ((entry = readdir(dir)) != 0) {
-                if (std::strlen(entry->d_name) + 21 >= sizeof(value)) continue;
+                if (std::strlen(entry->d_name) + 21 >= sizeof(value)) {
+                    continue;
+                }
                 char candidate[PATH_MAX];
                 std::strcpy(candidate, "/sys/class/drm/");
                 std::strcat(candidate, entry->d_name);
                 std::strcat(candidate, "/edid");
                 FILE* file = std::fopen(candidate, "rb");
-                if (!file) continue;
+                if (!file) {
+                    continue;
+                }
                 int first = std::fgetc(file);
                 std::fclose(file);
                 candidate[std::strlen(candidate) - 5] = 0;
-                if (!value[0] || first != EOF) std::strcpy(value, candidate);
-                if (first != EOF) break;
+                if (!value[0] || first != EOF) {
+                    std::strcpy(value, candidate);
+                }
+                if (first != EOF) {
+                    break;
+                }
             }
             closedir(dir);
-            if (!value[0]) return false;
+            if (!value[0]) {
+                return false;
+            }
         }
-        data = value; size = (CATALYST_NUINT) (std::strlen(value) + 1);
+        data = value;
+        size = (CATALYST_NUINT) (std::strlen(value) + 1);
         return true;
 #else
         return false;
 #endif
-        data = &value; size = sizeof(value);
+        data = &value;
+        size = sizeof(value);
         return true;
     }
 };
 
-#include <cstdlib>
-
 static unsigned passed = 0, failed = 0, unavailable = 0;
+
 static bool verbose = false;
 static void check(bool ok, const char* name) {
-    if (ok) { ++passed; if (verbose) std::printf("PASS: %s\n", name); }
-    else { ++failed; std::printf("FAIL: %s\n", name); }
+    if (ok) {
+        ++passed;
+        if (verbose) {
+            std::printf("PASS: %s\n", name);
+        }
+    } else {
+        ++failed;
+        std::printf("FAIL: %s\n", name);
+    }
 }
+
 static bool matches(CATALYST_RESULT r, CATALYST_STATUS_CODE status, CATALYST_BYTE operation) {
     return r.status == status && r.context == 0x05 && r.operation == operation && r.detail == 0;
 }
+
 static bool unchanged(const CATALYST_BYTE* bytes, size_t n) {
-    for (size_t i = 0; i < n; ++i) if (bytes[i] != 0xA5) return false;
+    for (size_t i = 0; i < n; ++i) {
+        if (bytes[i] != 0xA5) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -107,8 +140,9 @@ static void check_field(const CATALYST_BYTE* edid, EdidProcedure c, EdidProcedur
     if (!ok) {
         std::printf("  EDID bytes 8 and 9: %02X %02X; expected: %s\n", (unsigned) edid[8], (unsigned) edid[9], expected);
         std::printf("  C / C++ output bytes:");
-        for (size_t i = 0; i < capacity; ++i)
+        for (size_t i = 0; i < capacity; ++i) {
             std::printf(" %02X/%02X", (unsigned) a[i + 1], (unsigned) b[i + 1]);
+        }
         std::printf("\n");
         std::printf("  Guards: %02X/%02X before; %02X/%02X after\n", (unsigned) a[0], (unsigned) b[0], (unsigned) a[capacity + 1], (unsigned) b[capacity + 1]);
     }
@@ -163,55 +197,69 @@ static void test_edid_fields() {
     std::memcpy(edid + 0x36 + 5, "Timing", 6);
     descriptor(edid, "", "timing block is not a descriptor");
 
-    edid[8] = 0x10; edid[9] = 0xAC;
+    edid[8] = 0x10;
+    edid[9] = 0xAC;
     manufacturer(edid, "DEL", "known EISA manufacturer ID");
 
     /* Exercise every five-bit value in each position, including the split field. */
     for (unsigned position = 0; position < 3; ++position) {
         for (unsigned code = 0; code < 32; ++code) {
-            unsigned letters[3] = {1, 13, 26};
+            unsigned letters[3] = { 1, 13, 26 };
             letters[position] = code;
             unsigned packed = (letters[0] << 10) | (letters[1] << 5) | letters[2];
             edid[8] = (CATALYST_BYTE) (packed >> 8);
             edid[9] = (CATALYST_BYTE) packed;
-            char expected[4] = {0, 0, 0, 0};
+            char expected[4] = { 0, 0, 0, 0 };
             if (code >= 1 && code <= 26) {
-                for (unsigned j = 0; j < 3; ++j)
+                for (unsigned j = 0; j < 3; ++j) {
                     expected[j] = (char) (0x40 + letters[j]);
+                }
             }
             manufacturer(edid, expected, "manufacturer letter range / bit extraction");
         }
     }
-    edid[8] = 0x90; edid[9] = 0xAC;
+    edid[8] = 0x90;
+    edid[9] = 0xAC;
     manufacturer(edid, "DEL", "unused high bit does not affect manufacturer letters");
 }
 
-// ------------------------------------------------------------
-// Display snapshot capture and release
-// ------------------------------------------------------------
+/* -------------------------------------------------------------------------------------------------
+ * DISPLAY SNAPSHOT CAPTURE AND RELEASE
+ * ------------------------------------------------------------------------------------------------- */
 static bool valid_number(CATALYST_DOUBLE value) {
     return value >= -(std::numeric_limits<CATALYST_DOUBLE>::max)() && value <= (std::numeric_limits<CATALYST_DOUBLE>::max)();
 }
 
 static bool valid_display(const CRYDPLIB_DISPLAY* display) {
-    if (!display->descriptor || !display->width || !display->height || !valid_number(display->x) || !valid_number(display->y) || !(display->refresh_rate >= 0 && valid_number(display->refresh_rate)) || !(display->ppi >= 0 && valid_number(display->ppi)) || !(display->scaling_factor >= 0 && valid_number(display->scaling_factor)) || !(display->rotation >= 0 && display->rotation < 360) || display->orientation > CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) return false;
+    if (!display->descriptor || !display->width || !display->height || !valid_number(display->x) || !valid_number(display->y) || !(display->refresh_rate >= 0 && valid_number(display->refresh_rate)) || !(display->ppi >= 0 && valid_number(display->ppi)) || !(display->scaling_factor >= 0 && valid_number(display->scaling_factor)) || !(display->rotation >= 0 && display->rotation < 360) || display->orientation > CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
+        return false;
+    }
     if (display->manufacturer) {
         for (unsigned i = 0; i < 3; ++i) {
-            if (display->manufacturer[i] < 'A' || display->manufacturer[i] > 'Z') return false;
+            if (display->manufacturer[i] < 'A' || display->manufacturer[i] > 'Z') {
+                return false;
+            }
         }
-        if (display->manufacturer[3] != 0) return false;
+        if (display->manufacturer[3] != 0) {
+            return false;
+        }
     }
     return true;
 }
 
 static bool valid_capture(CATALYST_RESULT result, CATALYST_CONTEXT_CODE context, const CRYDPLIB_DISPLAY* displays, CATALYST_NUINT count) {
-    if (result.context != context) return false;
-    if (result.status == CATALYST_STATUS_CODE_SUCCESS || result.status == CATALYST_STATUS_CODE_WARNING_PARTIAL)
+    if (result.context != context) {
+        return false;
+    }
+    if (result.status == CATALYST_STATUS_CODE_SUCCESS || result.status == CATALYST_STATUS_CODE_WARNING_PARTIAL) {
         return result.operation == 0x04 && result.detail == 0 && displays != 0 && count != 0;
-    if (result.status == CATALYST_STATUS_CODE_SUCCESS_NOOP)
+    }
+    if (result.status == CATALYST_STATUS_CODE_SUCCESS_NOOP) {
         return result.operation == 0x03 && result.detail == 0 && displays == 0 && count == 0;
-    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status))
+    }
+    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status)) {
         return (result.operation == 0x02 || (result.operation == 0x01 && result.status == CATALYST_STATUS_CODE_FATAL && result.detail == 0)) && displays == 0 && count == 0;
+    }
     return false;
 }
 
@@ -224,7 +272,9 @@ static void print_result(const char* label, CATALYST_RESULT result) {
 }
 
 static bool captured(CATALYST_RESULT result, const char* label) {
-    if (result.status == CATALYST_STATUS_CODE_SUCCESS || result.status == CATALYST_STATUS_CODE_WARNING_PARTIAL) return true;
+    if (result.status == CATALYST_STATUS_CODE_SUCCESS || result.status == CATALYST_STATUS_CODE_WARNING_PARTIAL) {
+        return true;
+    }
     if (capture_unavailable(result) || result.status == CATALYST_STATUS_CODE_SUCCESS_NOOP) {
         ++unavailable;
         print_result(label, result);
@@ -247,14 +297,19 @@ static void test_displays() {
     CATALYST_RESULT result = crydp_displays_get(&displays, &count);
     bool ok = valid_capture(result, 0x01, displays, count);
     check(ok, "C display collection result and output contract");
-    if (!ok) return;
+    if (!ok) {
+        return;
+    }
     bool have_displays = captured(result, "SKIP: display collection unavailable");
     bool valid = true;
     if (have_displays) {
         print_result("Display collection result", result);
         for (CATALYST_NUINT i = 0; i < count; ++i) {
-            if (!valid_display(displays + i)) valid = false;
-            else print_display(displays + i);
+            if (!valid_display(displays + i)) {
+                valid = false;
+            } else {
+                print_display(displays + i);
+            }
         }
         check(valid, "display collection properties");
     }
@@ -274,8 +329,11 @@ static void test_displays() {
             check(second != displays, "independent snapshot storage");
             if (second != displays) {
                 bool second_valid = true;
-                for (CATALYST_NUINT i = 0; i < second_count; ++i)
-                    if (!valid_display(second + i)) second_valid = false;
+                for (CATALYST_NUINT i = 0; i < second_count; ++i) {
+                    if (!valid_display(second + i)) {
+                        second_valid = false;
+                    }
+                }
                 check(second_valid, "C++ display collection properties");
                 result = catalyst::display::displays_free(second);
                 check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 && result.operation == 0x01 && result.detail == 0, "C++ display collection release");
@@ -288,18 +346,21 @@ static void test_displays() {
     // exists, or that the desktop configuration stays fixed between calls.
     for (unsigned i = 0; i < 2; ++i) {
         const CRYDPLIB_DISPLAY* primary = 0;
-        result = i ? (CATALYST_RESULT) catalyst::display::display_get_primary(&primary) :
-            crydp_display_get_primary(&primary);
+        result = i ? (CATALYST_RESULT) catalyst::display::display_get_primary(&primary) : crydp_display_get_primary(&primary);
         ok = valid_capture(result, 0x03, primary, primary ? 1 : 0);
         check(ok, i ? "C++ primary capture contract" : "C primary capture contract");
-        if (!ok || !captured(result, "SKIP: primary display unavailable")) continue;
+        if (!ok || !captured(result, "SKIP: primary display unavailable")) {
+            continue;
+        }
         bool primary_valid = valid_display(primary);
         check(primary_valid && primary->x == 0.0 && primary->y == 0.0, "primary display properties and origin");
         if (primary_valid && !i) {
             std::printf("Primary display:\n");
             print_display(primary);
         }
-        if (have_displays) check(primary != displays, "independent primary snapshot storage");
+        if (have_displays) {
+            check(primary != displays, "independent primary snapshot storage");
+        }
         result = i ? (CATALYST_RESULT) catalyst::display::display_free(primary) : crydp_display_free(primary);
         check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x04 && result.operation == 0x01 && result.detail == 0, i ? "C++ primary release" : "C primary release");
     }
@@ -312,8 +373,11 @@ static void test_displays() {
 int main(int argc, char** argv) {
     const char* path = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--verbose")) verbose = true;
-        else path = argv[i];
+        if (!std::strcmp(argv[i], "--verbose")) {
+            verbose = true;
+        } else {
+            path = argv[i];
+        }
     }
     std::printf("CRYDPLIB Tests\nTarget: %s/%s/%s\n", TARGET_VENDOR, TARGET_SYSTEM, TARGET_ARCHITECTURE);
     test_edid_fields();
@@ -338,7 +402,8 @@ int main(int argc, char** argv) {
 #endif
     DisplayFixture display;
     if (!display.init(path)) {
-        ++unavailable; std::printf("SKIP: no native display reference\n");
+        ++unavailable;
+        std::printf("SKIP: no native display reference\n");
     } else {
         r = crydp_display_get_edid(display.data, display.size, 0, 0, &required);
         if (r.status == CATALYST_STATUS_CODE_ERROR_NOT_FOUND || r.status == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED || r.status == CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED || r.status == CATALYST_STATUS_CODE_ERROR_INVALID_STATE || r.status == CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED) {
@@ -354,8 +419,9 @@ int main(int argc, char** argv) {
             size_t extent = (size_t) required + 1;
             CATALYST_BYTE* bytes = (CATALYST_BYTE*) std::malloc(extent);
             CATALYST_BYTE* cpp = (CATALYST_BYTE*) std::malloc(extent);
-            if (!bytes || !cpp) check(false, "fixture allocation");
-            else {
+            if (!bytes || !cpp) {
+                check(false, "fixture allocation");
+            } else {
                 CATALYST_NUINT actual = 0;
                 std::memset(bytes, 0xA5, extent);
                 r = crydp_display_get_edid(display.data, display.size, bytes, required, &actual);
@@ -370,7 +436,8 @@ int main(int argc, char** argv) {
                 }
                 std::printf("EDID: %lu bytes\n", (unsigned long) required);
             }
-            std::free(bytes); std::free(cpp);
+            std::free(bytes);
+            std::free(cpp);
         }
     }
     std::printf("\nPassed: %u; failures: %u; unavailable: %u\n", passed, failed, unavailable);

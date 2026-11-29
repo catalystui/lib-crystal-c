@@ -9,6 +9,8 @@
 
 using namespace catalyst;
 
+/* Use explicit CATALYST_BOOL where Win32 also defines BOOL. */
+
 typedef HRESULT (WINAPI *CRYDP_GET_SCALE)(HMONITOR, DEVICE_SCALE_FACTOR*);
 typedef HRESULT (WINAPI *CRYDP_GET_DPI)(HMONITOR, MONITOR_DPI_TYPE, ::UINT*, ::UINT*);
 typedef HRESULT (WINAPI *CRYDP_GET_AWARENESS)(HANDLE, PROCESS_DPI_AWARENESS*);
@@ -28,18 +30,22 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
     DEVMODEW mode;
     catmm_fill(&mode, 0, sizeof(mode));
     mode.dmSize = sizeof(mode);
-    if (!EnumDisplaySettingsW(info->szDevice, ENUM_CURRENT_SETTINGS, &mode))
+    if (!EnumDisplaySettingsW(info->szDevice, ENUM_CURRENT_SETTINGS, &mode)) {
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x01, 0);
-    if (!mode.dmPelsWidth || !mode.dmPelsHeight || !(mode.dmFields & DM_POSITION))
+    }
+    if (!mode.dmPelsWidth || !mode.dmPelsHeight || !(mode.dmFields & DM_POSITION)) {
         return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x02, 0);
+    }
 
     CRYDPLIB_DISPLAY display;
     catmm_fill(&display, 0, sizeof(display));
-    display.x = (CATALYST_DOUBLE) mode.dmPosition.x;
-    display.y = (CATALYST_DOUBLE) mode.dmPosition.y;
-    display.width = (CATALYST_UINT) mode.dmPelsWidth;
-    display.height = (CATALYST_UINT) mode.dmPelsHeight;
-    if ((mode.dmFields & DM_DISPLAYFREQUENCY) && mode.dmDisplayFrequency > 1) display.refresh_rate = (CATALYST_DOUBLE) mode.dmDisplayFrequency;
+    display.x = (DOUBLE) mode.dmPosition.x;
+    display.y = (DOUBLE) mode.dmPosition.y;
+    display.width = (catalyst::UINT) mode.dmPelsWidth;
+    display.height = (catalyst::UINT) mode.dmPelsHeight;
+    if ((mode.dmFields & DM_DISPLAYFREQUENCY) && mode.dmDisplayFrequency > 1) {
+        display.refresh_rate = (DOUBLE) mode.dmDisplayFrequency;
+    }
     if (mode.dmFields & DM_DISPLAYORIENTATION) {
         switch (mode.dmDisplayOrientation) {
             case DMDO_DEFAULT: display.rotation = 0.0; break;
@@ -48,21 +54,27 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
             case DMDO_270: display.rotation = 90.0; break;
             default: display.rotation = -1.0; break;
         }
-        if (display.rotation >= 0.0) display.orientation = crydp_orientation(display.rotation);
-        else display.rotation = 0.0;
+        if (display.rotation >= 0.0) {
+            display.orientation = crydp_orientation(display.rotation);
+        } else {
+            display.rotation = 0.0;
+        }
     }
 
     DEVICE_SCALE_FACTOR scale = (DEVICE_SCALE_FACTOR) 0;
-    if (state->scale && SUCCEEDED(state->scale(monitor, &scale)) && scale > 0)
-        display.scaling_factor = (CATALYST_DOUBLE) scale / 100.0;
+    if (state->scale && SUCCEEDED(state->scale(monitor, &scale)) && scale > 0) {
+        display.scaling_factor = (DOUBLE) scale / 100.0;
+    }
     ::UINT dx = 0, dy = 0;
-    if (state->raw_dpi && state->dpi && SUCCEEDED(state->dpi(monitor, MDT_RAW_DPI, &dx, &dy)) && dx && dy)
-        display.ppi = ((CATALYST_DOUBLE) dx + (CATALYST_DOUBLE) dy) / 2.0;
+    if (state->raw_dpi && state->dpi && SUCCEEDED(state->dpi(monitor, MDT_RAW_DPI, &dx, &dy)) && dx && dy) {
+        display.ppi = ((DOUBLE) dx + (DOUBLE) dy) / 2.0;
+    }
 
-    CATALYST_ASCII_CODE_UNIT edid_name[14], manufacturer[4];
+    ASCII_CODE_UNIT edid_name[14], manufacturer[4];
     RESULT names = crydp_edid_names(&monitor, sizeof(monitor), edid_name, manufacturer);
-    if (CATALYST_STATUS_CODE_IS_ERROR(names.status) || CATALYST_STATUS_CODE_IS_FATAL(names.status))
+    if (status_code_is_error(names.status) || status_code_is_fatal(names.status)) {
         return RESULT(names.status, 0x13, 0x03, names.detail);
+    }
 
     /* The native monitor name is bounded by DISPLAY_DEVICEW::DeviceString.
      * Convert into a buffer sized for its worst-case UTF-8 representation. */
@@ -78,21 +90,27 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
         catmm_fill(&device, 0, sizeof(device));
         device.cb = sizeof(device);
     }
-    CATALYST_UTF8_CODE_UNIT name[sizeof(device.DeviceString) * 2];
+    UTF8_CODE_UNIT name[sizeof(device.DeviceString) * 2];
     NUINT length = 0;
     if (edid_name[0]) {
-        while (edid_name[length]) ++length;
+        while (edid_name[length]) {
+            ++length;
+        }
         catmm_copy(name, edid_name, length + 1);
     } else {
         int converted = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, native_name, -1, (char*) name, (int) sizeof(name), 0, 0);
-        if (!converted) return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x04, 0);
+        if (!converted) {
+            return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x04, 0);
+        }
         length = (NUINT) (converted - 1);
     }
     RESULT appended = crydp_capture_append(state->capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
+    if (!status_code_is_success(appended.status)) {
         return RESULT(appended.status, 0x13, 0x05, appended.detail);
-    if (!manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor)
+    }
+    if (!manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor) {
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x06, 0);
+    }
     return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x07, 0);
 }
 
@@ -105,7 +123,9 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
         state->result = RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x08, 0);
         return 0;
     }
-    if (state->primary && !(info.dwFlags & MONITORINFOF_PRIMARY)) return 1;
+    if (state->primary && !(info.dwFlags & MONITORINFOF_PRIMARY)) {
+        return 1;
+    }
     if (state->measuring) {
         if (state->count == CATALYST_NUINT_MAX) {
             state->result = RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x09, 0);
@@ -115,11 +135,13 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
         return 1;
     }
     RESULT result = crydp_win_display(state, monitor, &info);
-    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status)) {
+    if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
         state->result = result;
         return 0;
     }
-    if (CATALYST_STATUS_CODE_IS_WARNING(result.status)) state->result = result;
+    if (status_code_is_warning(result.status)) {
+        state->result = result;
+    }
     return 1;
 }
 
@@ -134,13 +156,18 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
     state.raw_dpi = CATALYST_FALSE;
     state.result = RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0A, 0);
     if (!EnumDisplayMonitors(0, 0, crydp_win_monitor, (LPARAM) &state)) {
-        if (!CATALYST_STATUS_CODE_IS_SUCCESS(state.result.status)) return state.result;
+        if (!status_code_is_success(state.result.status)) {
+            return state.result;
+        }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0B, 0);
     }
-    if (!state.count) return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0C, 0);
+    if (!state.count) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0C, 0);
+    }
     RESULT allocated = crydp_capture_init(capture, state.count);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(allocated.status))
+    if (!status_code_is_success(allocated.status)) {
         return RESULT(allocated.status, 0x13, 0x0D, allocated.detail);
+    }
 
     /* Do not change process DPI awareness. Raw DPI is trustworthy through
      * GetDpiForMonitor only with per-monitor process awareness. */
@@ -150,20 +177,27 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
         state.dpi = (CRYDP_GET_DPI) GetProcAddress(shcore, "GetDpiForMonitor");
         CRYDP_GET_AWARENESS awareness = (CRYDP_GET_AWARENESS) GetProcAddress(shcore, "GetProcessDpiAwareness");
         PROCESS_DPI_AWARENESS level = PROCESS_DPI_UNAWARE;
-        if (awareness && SUCCEEDED(awareness(0, &level)) && level == PROCESS_PER_MONITOR_DPI_AWARE) state.raw_dpi = CATALYST_TRUE;
+        if (awareness && SUCCEEDED(awareness(0, &level)) && level == PROCESS_PER_MONITOR_DPI_AWARE) {
+            state.raw_dpi = CATALYST_TRUE;
+        }
     }
     state.measuring = CATALYST_FALSE;
     ::BOOL enumerated = EnumDisplayMonitors(0, 0, crydp_win_monitor, (LPARAM) &state);
     if (shcore && !FreeLibrary(shcore)) {
-        if (CATALYST_STATUS_CODE_IS_FATAL(state.result.status)) return state.result;
+        if (status_code_is_fatal(state.result.status)) {
+            return state.result;
+        }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0E, 0);
     }
     if (!enumerated) {
-        if (CATALYST_STATUS_CODE_IS_ERROR(state.result.status) || CATALYST_STATUS_CODE_IS_FATAL(state.result.status))
+        if (status_code_is_error(state.result.status) || status_code_is_fatal(state.result.status)) {
             return state.result;
+        }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0F, 0);
     }
-    if (capture->count != state.count) return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x10, 0);
+    if (capture->count != state.count) {
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x10, 0);
+    }
     return state.result;
 }
 
@@ -173,72 +207,101 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
 
 static CATALYST_STATUS_CODE crydp_win_error(DWORD error) {
     switch (error) {
-        case ERROR_FILE_NOT_FOUND: case ERROR_PATH_NOT_FOUND: case ERROR_INVALID_HANDLE:
-        case ERROR_NO_SUCH_DEVICE: return CATALYST_STATUS_CODE_ERROR_NOT_FOUND;
-        case ERROR_ACCESS_DENIED: return CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED;
-        case ERROR_NOT_SUPPORTED: case ERROR_CALL_NOT_IMPLEMENTED: return CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED;
-        case ERROR_NOT_ENOUGH_MEMORY: case ERROR_OUTOFMEMORY: return CATALYST_STATUS_CODE_ERROR_ALLOCATION_FAILED;
-        case ERROR_MORE_DATA: return CATALYST_STATUS_CODE_ERROR_INTERRUPTED;
-        default: return CATALYST_STATUS_CODE_ERROR_IO_ERROR;
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND:
+        case ERROR_INVALID_HANDLE:
+        case ERROR_NO_SUCH_DEVICE: return STATUS_CODE_ERROR_NOT_FOUND;
+        case ERROR_ACCESS_DENIED: return STATUS_CODE_ERROR_ACCESS_DENIED;
+        case ERROR_NOT_SUPPORTED:
+        case ERROR_CALL_NOT_IMPLEMENTED: return STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED;
+        case ERROR_NOT_ENOUGH_MEMORY:
+        case ERROR_OUTOFMEMORY: return STATUS_CODE_ERROR_ALLOCATION_FAILED;
+        case ERROR_MORE_DATA: return STATUS_CODE_ERROR_INTERRUPTED;
+        default: return STATUS_CODE_ERROR_IO_ERROR;
     }
 }
 
 CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     *required = 0;
     HMONITOR handle;
-    if (display_size != sizeof(handle))
-        return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x30, 0);
+    if (display_size != sizeof(handle)) {
+        return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x30, 0);
+    }
     catmm_copy(&handle, display, sizeof(handle));
-    if (!handle) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x31, 0);
+    if (!handle) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x31, 0);
+    }
     MONITORINFOEXW info;
-    catmm_fill(&info, 0, sizeof(info)); info.cbSize = sizeof(info);
-    if (!GetMonitorInfoW(handle, (LPMONITORINFO) &info))
-        return catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x32, 0);
+    catmm_fill(&info, 0, sizeof(info));
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(handle, (LPMONITORINFO) &info)) {
+        return RESULT(crydp_win_error(GetLastError()), 0x05, 0x32, 0);
+    }
     DISPLAY_DEVICEW monitor;
     WCHAR path[128];
     CATALYST_BOOL found = CATALYST_FALSE;
     for (DWORD index = 0; ; ++index) {
-        catmm_fill(&monitor, 0, sizeof(monitor)); monitor.cb = sizeof(monitor);
-        if (!EnumDisplayDevicesW(info.szDevice, index, &monitor, EDD_GET_DEVICE_INTERFACE_NAME)) break;
-        if (!(monitor.StateFlags & DISPLAY_DEVICE_ACTIVE) || !monitor.DeviceID[0]) continue;
-        if (found) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_INVALID_STATE, 0x05, 0x33, 0);
+        catmm_fill(&monitor, 0, sizeof(monitor));
+        monitor.cb = sizeof(monitor);
+        if (!EnumDisplayDevicesW(info.szDevice, index, &monitor, EDD_GET_DEVICE_INTERFACE_NAME)) {
+            break;
+        }
+        if (!(monitor.StateFlags & DISPLAY_DEVICE_ACTIVE) || !monitor.DeviceID[0]) {
+            continue;
+        }
+        if (found) {
+            return RESULT(STATUS_CODE_ERROR_INVALID_STATE, 0x05, 0x33, 0);
+        }
         catmm_copy(path, monitor.DeviceID, sizeof(path));
         found = CATALYST_TRUE;
     }
-    if (!found) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x34, 0);
+    if (!found) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x34, 0);
+    }
     HDEVINFO list = SetupDiCreateDeviceInfoList(0, 0);
-    if (list == INVALID_HANDLE_VALUE) return catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x35, 0);
+    if (list == INVALID_HANDLE_VALUE) {
+        return RESULT(crydp_win_error(GetLastError()), 0x05, 0x35, 0);
+    }
     SP_DEVICE_INTERFACE_DATA iface;
     SP_DEVINFO_DATA device;
-    catmm_fill(&iface, 0, sizeof(iface)); iface.cbSize = sizeof(iface);
-    catmm_fill(&device, 0, sizeof(device)); device.cbSize = sizeof(device);
-    union { SP_DEVICE_INTERFACE_DETAIL_DATA_W detail; CATALYST_BYTE bytes[8192]; } storage;
-    catmm_fill(&storage, 0, sizeof(storage)); storage.detail.cbSize = sizeof(storage.detail);
-    CATALYST_BYTE bytes[32768];
+    catmm_fill(&iface, 0, sizeof(iface));
+    iface.cbSize = sizeof(iface);
+    catmm_fill(&device, 0, sizeof(device));
+    device.cbSize = sizeof(device);
+    union {
+        SP_DEVICE_INTERFACE_DETAIL_DATA_W detail;
+        BYTE bytes[8192];
+    } storage;
+    catmm_fill(&storage, 0, sizeof(storage));
+    storage.detail.cbSize = sizeof(storage.detail);
+    BYTE bytes[32768];
     DWORD size = sizeof(bytes), type = 0;
-    catalyst::RESULT result(CATALYST_STATUS_CODE_SUCCESS, 0x05, 0x36, 0);
-    if (!SetupDiOpenDeviceInterfaceW(list, path, 0, &iface))
-        result = catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x37, 0);
-    else if (!SetupDiGetDeviceInterfaceDetailW(list, &iface, &storage.detail, sizeof(storage), 0, &device))
-        result = catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x38, 0);
-    else {
+    RESULT result(STATUS_CODE_SUCCESS, 0x05, 0x36, 0);
+    if (!SetupDiOpenDeviceInterfaceW(list, path, 0, &iface)) {
+        result = RESULT(crydp_win_error(GetLastError()), 0x05, 0x37, 0);
+    } else if (!SetupDiGetDeviceInterfaceDetailW(list, &iface, &storage.detail, sizeof(storage), 0, &device)) {
+        result = RESULT(crydp_win_error(GetLastError()), 0x05, 0x38, 0);
+    } else {
         HKEY key = SetupDiOpenDevRegKey(list, &device, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_QUERY_VALUE);
-        if (key == INVALID_HANDLE_VALUE)
-            result = catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x39, 0);
-        else {
+        if (key == INVALID_HANDLE_VALUE) {
+            result = RESULT(crydp_win_error(GetLastError()), 0x05, 0x39, 0);
+        } else {
             LSTATUS error = RegQueryValueExW(key, L"EDID", 0, &type, (PBYTE) bytes, &size);
             LSTATUS closed = RegCloseKey(key);
-            if (error != ERROR_SUCCESS)
-                result = catalyst::RESULT(crydp_win_error((DWORD) error), 0x05, 0x3A, 0);
-            else if (closed != ERROR_SUCCESS)
-                result = catalyst::RESULT(crydp_win_error((DWORD) closed), 0x05, 0x3B, 0);
-            else if (type != REG_BINARY || size > sizeof(bytes))
-                result = catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x3C, 0);
+            if (error != ERROR_SUCCESS) {
+                result = RESULT(crydp_win_error((DWORD) error), 0x05, 0x3A, 0);
+            } else if (closed != ERROR_SUCCESS) {
+                result = RESULT(crydp_win_error((DWORD) closed), 0x05, 0x3B, 0);
+            } else if (type != REG_BINARY || size > sizeof(bytes)) {
+                result = RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x3C, 0);
+            }
         }
     }
-    if (!SetupDiDestroyDeviceInfoList(list) && result.status == CATALYST_STATUS_CODE_SUCCESS)
-        return catalyst::RESULT(crydp_win_error(GetLastError()), 0x05, 0x3D, 0);
-    if (result.status != CATALYST_STATUS_CODE_SUCCESS) return result;
-    return crydp_copy_edid(bytes, (CATALYST_NUINT) size, output, capacity, required);
+    if (!SetupDiDestroyDeviceInfoList(list) && result.status == STATUS_CODE_SUCCESS) {
+        return RESULT(crydp_win_error(GetLastError()), 0x05, 0x3D, 0);
+    }
+    if (result.status != STATUS_CODE_SUCCESS) {
+        return result;
+    }
+    return crydp_copy_edid(bytes, (NUINT) size, output, capacity, required);
 }
-

@@ -1,7 +1,9 @@
 #include "crydplib.internal.hpp"
 
-catalyst::RESULT crydp_capture_native(CRYDP_CAPTURE*, CATALYST_BOOL) {
-    return catalyst::RESULT(catalyst::STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x01, 0);
+using namespace catalyst;
+
+RESULT crydp_capture_native(CRYDP_CAPTURE*, CATALYST_BOOL) {
+    return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x01, 0);
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -10,5 +12,5 @@ catalyst::RESULT crydp_capture_native(CRYDP_CAPTURE*, CATALYST_BOOL) {
 
 CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER, CATALYST_NUINT, CATMMLIB_POINTERW, CATALYST_NUINT, CATALYST_NUINT* required) {
     *required = 0;
-    return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x05, 0x70, 0);
+    return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x05, 0x70, 0);
 }

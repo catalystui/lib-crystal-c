@@ -11,13 +11,17 @@ struct CRYDP_NAMES {
  * native capture 0x13. Public contexts 0x01 through 0x04. */
 
 RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
-    if (!capacity) return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x10, 0x01, 0);
+    if (!capacity) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x10, 0x01, 0);
+    }
     const NUINT stride = (NUINT) (sizeof(CRYDPLIB_DISPLAY) + sizeof(CRYDP_NAMES));
-    if (capacity > CATALYST_NUINT_MAX / stride)
+    if (capacity > CATALYST_NUINT_MAX / stride) {
         return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x10, 0x02, 0);
+    }
     RESULT result = catmm_alloc(&capture->memory, capacity * stride);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status))
+    if (!status_code_is_success(result.status)) {
         return RESULT(result.status, 0x10, 0x03, result.detail);
+    }
     capture->capacity = capacity;
     capture->used = capacity * stride;
     return RESULT(STATUS_CODE_SUCCESS, 0x10, 0x04, 0);
@@ -26,23 +30,30 @@ RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
 /* Descriptor_size excludes termination; manufacturer is null or three ASCII letters.
  * The input record and text are independent of the growing allocation. */
 RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* display, UTF8 descriptor, NUINT descriptor_size, UTF8 manufacturer) {
-    if (capture->count == capture->capacity)
+    if (capture->count == capture->capacity) {
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x11, 0x01, 0);
+    }
     NUINT extra = manufacturer ? (NUINT) 5 : (NUINT) 1;
-    if (descriptor_size > CATALYST_NUINT_MAX - extra || capture->used > CATALYST_NUINT_MAX - descriptor_size - extra)
+    if (descriptor_size > CATALYST_NUINT_MAX - extra || capture->used > CATALYST_NUINT_MAX - descriptor_size - extra) {
         return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x11, 0x02, 0);
+    }
     NUINT end = capture->used + descriptor_size + extra;
     RESULT result = catmm_realloc(&capture->memory, end);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status))
+    if (!status_code_is_success(result.status)) {
         return RESULT(result.status, 0x11, 0x03, result.detail);
+    }
 
     BYTE* bytes = (BYTE*) capture->memory;
     CRYDP_NAMES names;
     names.descriptor = capture->used;
     names.manufacturer = manufacturer ? capture->used + descriptor_size + 1 : 0;
-    if (descriptor_size) catmm_copy(bytes + names.descriptor, descriptor, descriptor_size);
+    if (descriptor_size) {
+        catmm_copy(bytes + names.descriptor, descriptor, descriptor_size);
+    }
     bytes[names.descriptor + descriptor_size] = 0;
-    if (manufacturer) catmm_copy(bytes + names.manufacturer, manufacturer, 4);
+    if (manufacturer) {
+        catmm_copy(bytes + names.manufacturer, manufacturer, 4);
+    }
     catmm_copy(bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) + capture->count * sizeof(CRYDP_NAMES), &names, sizeof(names));
     catmm_copy(bytes + capture->count * sizeof(CRYDPLIB_DISPLAY), display, sizeof(*display));
     ++capture->count;
@@ -62,12 +73,21 @@ static void crydp_capture_finish(CRYDP_CAPTURE* capture) {
 }
 
 CRYDPLIB_DISPLAY_ORIENTATION crydp_orientation(DOUBLE rotation) {
-    if (!(rotation >= -360.0 && rotation <= 360.0))
+    if (!(rotation >= -360.0 && rotation <= 360.0)) {
         return CRYDPLIB_DISPLAY_ORIENTATION_UNKNOWN;
-    if (rotation < 0.0) rotation += 360.0;
-    if (rotation < 45.0 || rotation >= 315.0) return CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE;
-    if (rotation < 135.0) return CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT;
-    if (rotation < 225.0) return CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED;
+    }
+    if (rotation < 0.0) {
+        rotation += 360.0;
+    }
+    if (rotation < 45.0 || rotation >= 315.0) {
+        return CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE;
+    }
+    if (rotation < 135.0) {
+        return CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT;
+    }
+    if (rotation < 225.0) {
+        return CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED;
+    }
     return CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED;
 }
 
@@ -76,28 +96,36 @@ RESULT crydp_edid_names(POINTER native, NUINT native_size, ASCIIW descriptor, AS
     manufacturer[0] = 0;
     NUINT required = 0;
     RESULT result = crydp_display_get_edid(native, native_size, 0, 0, &required);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status)) {
-        if (CATALYST_STATUS_CODE_IS_FATAL(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED)
+    if (!status_code_is_success(result.status)) {
+        if (status_code_is_fatal(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED) {
             return RESULT(result.status, 0x12, 0x01, result.detail);
+        }
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x02, 0);
     }
-    if (required < 128) return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x03, 0);
+    if (required < 128) {
+        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x03, 0);
+    }
     POINTERW bytes = 0;
     result = catmm_alloc(&bytes, required);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status))
+    if (!status_code_is_success(result.status)) {
         return RESULT(result.status, 0x12, 0x04, result.detail);
+    }
     NUINT actual = 0;
     result = crydp_display_get_edid(native, native_size, bytes, required, &actual);
-    if (CATALYST_STATUS_CODE_IS_SUCCESS(result.status) && actual >= 128 && actual <= required) {
+    if (status_code_is_success(result.status) && actual >= 128 && actual <= required) {
         crydp_edid_get_descriptor(bytes, descriptor);
         crydp_edid_get_manufacturer(bytes, manufacturer);
     }
     RESULT released = catmm_free(bytes);
-    if (!CATALYST_STATUS_CODE_IS_SUCCESS(released.status))
+    if (!status_code_is_success(released.status)) {
         return RESULT(STATUS_CODE_FATAL, 0x12, 0x05, 0);
-    if (CATALYST_STATUS_CODE_IS_FATAL(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED)
+    }
+    if (status_code_is_fatal(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED) {
         return RESULT(result.status, 0x12, 0x06, result.detail);
-    if (!descriptor[0] || !manufacturer[0]) return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x07, 0);
+    }
+    if (!descriptor[0] || !manufacturer[0]) {
+        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x07, 0);
+    }
     return RESULT(STATUS_CODE_SUCCESS, 0x12, 0x08, 0);
 }
 
@@ -108,14 +136,16 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
     *count = 0;
     CRYDP_CAPTURE capture = { 0, 0, 0, 0 };
     RESULT result = crydp_capture_native(&capture, primary);
-    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status) || !capture.count) {
+    if (status_code_is_error(result.status) || status_code_is_fatal(result.status) || !capture.count) {
         if (capture.memory) {
             RESULT released = catmm_free(capture.memory);
-            if (!CATALYST_STATUS_CODE_IS_SUCCESS(released.status))
+            if (!status_code_is_success(released.status)) {
                 return RESULT(STATUS_CODE_FATAL, context, 0x01, 0);
+            }
         }
-        if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status))
+        if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
             return RESULT(result.status, context, 0x02, result.detail);
+        }
         return RESULT(STATUS_CODE_SUCCESS_NOOP, context, 0x03, 0);
     }
     crydp_capture_finish(&capture);
@@ -123,6 +153,10 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
     *count = capture.count;
     return RESULT(result.status, context, 0x04, result.detail);
 }
+
+/* -------------------------------------------------------------------------------------------------
+ * C API :: DISPLAY OPERATIONS
+ * ------------------------------------------------------------------------------------------------- */
 
 CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, NUINT* count) {
     return crydp_get(displays, count, FALSE, 0x01);
@@ -148,12 +182,18 @@ CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display) {
  * ------------------------------------------------------------------------------------------------- */
 
 CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
-    if (!length) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x01, 0);
+    if (!length) {
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x01, 0);
+    }
     *required = length;
-    if (!output) return catalyst::RESULT(CATALYST_STATUS_CODE_SUCCESS, 0x05, 0x02, 0);
-    if (capacity < length) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x03, 0);
+    if (!output) {
+        return RESULT(STATUS_CODE_SUCCESS, 0x05, 0x02, 0);
+    }
+    if (capacity < length) {
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x03, 0);
+    }
     catmm_copy(output, bytes, length);
-    return catalyst::RESULT(CATALYST_STATUS_CODE_SUCCESS, 0x05, 0x04, 0);
+    return RESULT(STATUS_CODE_SUCCESS, 0x05, 0x04, 0);
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -161,28 +201,41 @@ CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length, C
  * ------------------------------------------------------------------------------------------------- */
 
 void crydp_edid_get_descriptor(CATMMLIB_POINTER edid, CATALYST_ASCIIW output) {
-    const CATALYST_BYTE* bytes = (const CATALYST_BYTE*) edid;
+    const BYTE* bytes = (const BYTE*) edid;
     output[0] = 0;
-    for (CATALYST_BYTE offset = 0x36; offset <= 0x6C; offset += 18) {
-        const CATALYST_BYTE* block = bytes + offset;
-        if (block[0] || block[1] || block[2]) continue;
-        /* Standard name tag, plus the alternate placement accepted by NetCoreOLD. */
-        if (!((block[3] == 0xFC && block[4] == 0) ||
-            (block[3] == 0 && block[4] == 0xFC))) continue;
+    for (BYTE offset = 0x36; offset <= 0x6C; offset += 18) {
+        const BYTE* block = bytes + offset;
+        if (block[0] || block[1] || block[2]) {
+            continue;
+        }
+        // Standard name tag, plus the alternate placement accepted by NetCoreOLD.
+        if (!((block[3] == 0xFC && block[4] == 0) || (block[3] == 0 && block[4] == 0xFC))) {
+            continue;
+        }
 
-        const CATALYST_BYTE* name = block + 5;
-        CATALYST_BYTE end = 0;
+        const BYTE* name = block + 5;
+        BYTE end = 0;
         while (end < 13 && name[end] != 0x0A && name[end] != 0) {
-            if (name[end] < 0x20 || name[end] > 0x7E) break;
+            if (name[end] < 0x20 || name[end] > 0x7E) {
+                break;
+            }
             ++end;
         }
-        if (end < 13 && name[end] != 0x0A && name[end] != 0) continue;
-        CATALYST_BYTE begin = 0;
-        while (begin < end && name[begin] == 0x20) ++begin;
-        while (end > begin && name[end - 1] == 0x20) --end;
-        if (begin == end) continue;
+        if (end < 13 && name[end] != 0x0A && name[end] != 0) {
+            continue;
+        }
+        BYTE begin = 0;
+        while (begin < end && name[begin] == 0x20) {
+            ++begin;
+        }
+        while (end > begin && name[end - 1] == 0x20) {
+            --end;
+        }
+        if (begin == end) {
+            continue;
+        }
 
-        CATALYST_BYTE length = (CATALYST_BYTE) (end - begin);
+        BYTE length = (BYTE) (end - begin);
         catmm_copy(output, name + begin, length);
         output[length] = 0;
         return;
@@ -190,15 +243,17 @@ void crydp_edid_get_descriptor(CATMMLIB_POINTER edid, CATALYST_ASCIIW output) {
 }
 
 void crydp_edid_get_manufacturer(CATMMLIB_POINTER edid, CATALYST_ASCIIW output) {
-    const CATALYST_BYTE* bytes = (const CATALYST_BYTE*) edid;
-    /* Three five-bit letters span two bytes, without a wider scalar. */
-    CATALYST_BYTE first = (CATALYST_BYTE) ((bytes[8] >> 2) & 0x1F);
-    CATALYST_BYTE second = (CATALYST_BYTE) (((bytes[8] & 0x03) << 3) | (bytes[9] >> 5));
-    CATALYST_BYTE third = (CATALYST_BYTE) (bytes[9] & 0x1F);
+    const BYTE* bytes = (const BYTE*) edid;
+    // Three five-bit letters span two bytes, without a wider scalar.
+    BYTE first = (BYTE) ((bytes[8] >> 2) & 0x1F);
+    BYTE second = (BYTE) (((bytes[8] & 0x03) << 3) | (bytes[9] >> 5));
+    BYTE third = (BYTE) (bytes[9] & 0x1F);
     output[0] = 0;
-    if (!first || first > 26 || !second || second > 26 || !third || third > 26) return;
-    output[0] = (CATALYST_ASCII_CODE_UNIT) (0x40 + first);
-    output[1] = (CATALYST_ASCII_CODE_UNIT) (0x40 + second);
-    output[2] = (CATALYST_ASCII_CODE_UNIT) (0x40 + third);
+    if (!first || first > 26 || !second || second > 26 || !third || third > 26) {
+        return;
+    }
+    output[0] = (ASCII_CODE_UNIT) (0x40 + first);
+    output[1] = (ASCII_CODE_UNIT) (0x40 + second);
+    output[2] = (ASCII_CODE_UNIT) (0x40 + third);
     output[3] = 0;
 }
