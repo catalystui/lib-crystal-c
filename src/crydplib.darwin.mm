@@ -36,7 +36,22 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     DOUBLE scale = (DOUBLE) [screen backingScaleFactor];
     if (scale > 0.0) display.scaling_factor = scale;
     CGSize size = CGDisplayScreenSize(id);
-    if (size.width > 0 && size.height > 0) {
+    /* CoreGraphics may estimate millimeters from desktop bounds at 72 DPI.
+     * Reject that fallback (allow for millimeter rounding), independently
+     * of whether our IOKit EDID lookup found the display. */
+    DOUBLE fallback_x = (DOUBLE) bounds.size.width * 25.4 / 72.0;
+    DOUBLE fallback_y = (DOUBLE) bounds.size.height * 25.4 / 72.0;
+    CATALYST_BOOL fallback = CATALYST_FALSE;
+    if ((DOUBLE) size.width >= fallback_x - 1.0 && (DOUBLE) size.width <= fallback_x + 1.0 &&
+        (DOUBLE) size.height >= fallback_y - 1.0 && (DOUBLE) size.height <= fallback_y + 1.0)
+        fallback = CATALYST_TRUE;
+    if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT ||
+        display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
+        if ((DOUBLE) size.width >= fallback_y - 1.0 && (DOUBLE) size.width <= fallback_y + 1.0 &&
+            (DOUBLE) size.height >= fallback_x - 1.0 && (DOUBLE) size.height <= fallback_x + 1.0)
+            fallback = CATALYST_TRUE;
+    }
+    if (!fallback && size.width > 0 && size.height > 0) {
         /* CGDisplayScreenSize is expressed in the display's unrotated axes. */
         DOUBLE mm_x = (DOUBLE) size.width;
         DOUBLE mm_y = (DOUBLE) size.height;
@@ -52,7 +67,6 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     RESULT names = crydp_edid_names(&id, sizeof(id), edid_name, manufacturer);
     if (CATALYST_STATUS_CODE_IS_ERROR(names.status) || CATALYST_STATUS_CODE_IS_FATAL(names.status))
         return RESULT(names.status, 0x13, 0x04, names.detail);
-    if (CATALYST_STATUS_CODE_IS_WARNING(names.status) && !manufacturer[0]) display.ppi = 0.0;
     UTF8 name = edid_name;
     NUINT length = 0;
     if (edid_name[0]) {
