@@ -3,7 +3,26 @@
         {
             "title": "Overview",
             "path": "/",
-            "alignment": "block"
+            "alignment": "block",
+            "children": [
+                {
+                    "title": "Assumptions",
+                    "path": "/assumptions",
+                    "alignment": "block"
+                }
+            ]
+        },
+        {
+            "title": "API Reference",
+            "path": "/api-reference",
+            "alignment": "block",
+            "children": [
+                {
+                    "title": "CRYDPLIB",
+                    "path": "/api-reference/crydplib",
+                    "alignment": "block"
+                }
+            ]
         }
     ]
 }

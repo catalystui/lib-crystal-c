@@ -17,14 +17,31 @@
 
 [View source on GitHub](https://github.com/catalystui/lib-crystal-c)
 
+[Understand the design](assumptions/index.md)
+
+[API Reference](api-reference/index.md)
+
 
 </div>
 </div>
 
-Crystal implements Layer 2: Window of the CatalystUI model. It will expose portable windowing and system interaction contracts using Core's foundational representations and applicable Aether native system capabilities. Rendering and higher-level UI components belong to other layers.
+Crystal implements Layer 2: Window of the CatalystUI model. It exposes portable windowing and system interaction contracts using Core's foundational representations. CRYDPLIB provides display discovery and EDID operations without depending on a windowing toolkit. Rendering and higher-level UI components belong to other layers.
 
 > [!NOTE]
-> Crystal is in early development (1.0.0-alpha.1). The build infrastructure and Core dependency integration are in place; native windowing modules are not yet implemented.
+> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; window creation and native Wayland display discovery are not yet implemented. API and ABI stability are not guaranteed.
+
+## Libraries
+
+<div style="display:flex;flex-wrap:wrap;gap:0.85rem;margin:0.8rem 0 1rem;">
+<div style="flex:1 1 calc(50% - 0.5rem);min-width:min(100%, 15rem);box-sizing:border-box;padding:1.2rem;border:1px solid color-mix(in srgb, currentColor 19%, transparent);border-radius:12px;background:color-mix(in srgb, currentColor 3%, transparent);display:flex;flex-direction:column;align-items:center;text-align:center;">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block;width:32px;height:32px;margin:0.15rem auto 0.8rem;opacity:0.9;"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5M8 21h8"/></svg>
+
+**[CRYDPLIB](api-reference/crydplib/index.md)**
+
+<p style="margin:0 0 0.85rem;max-width:20rem;">Capture display snapshots and retrieve native EDID and its fields.</p>
+<small style="opacity:0.8;margin-top:auto;">Link: <code>crydp</code></small>
+</div>
+</div>
 
 ## Getting Started
 
@@ -63,7 +80,32 @@ Alternatively, select an installed Core package for a compatible target, configu
 cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
 ```
 
-The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. Core targets are available during configuration; no Crystal binary is produced until a windowing module is implemented. Aether will be consumed through its CMake targets when required by a Crystal module.
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries. It does not depend on Aether, GLFW, or SDL.
+
+### Consuming Crystal
+
+| Module | Static | Shared |
+| --- | --- | --- |
+| CRYDPLIB | `Catalyst::crydp_static` | `Catalyst::crydp_shared` |
+
+When Crystal is added as a source dependency, these targets propagate the public include directory, Core's target configuration, and shared-library import definitions. Choose a consistent static or shared dependency chain.
+
+```cmake
+target_link_libraries(my_application PRIVATE Catalyst::crydp_static)
+```
+
+On Linux, the display snapshot backend requires the X11 and XRandR development libraries at configuration time and an accessible X11 session at runtime. Without those libraries the snapshot backend reports that it is not implemented; raw DRM EDID retrieval remains available independently. macOS uses AppKit, CoreGraphics, CoreFoundation, and IOKit; Windows uses native monitor and device APIs.
+
+### Verification and performance
+
+Standalone builds enable `CATALYST_CRYSTAL_BUILD_TESTS` by default. Nested builds can enable it explicitly. The build produces `test_crydplib` and `perf_crydplib` in the target's runtime output directory. Run them from that directory (on Windows use the `.exe` extension):
+
+```powershell
+./test_crydplib
+./perf_crydplib
+```
+
+Release builds are appropriate for benchmarking. Both programs can accept a Linux DRM connector directory as an argument. Hardware-dependent operations may be unavailable even when the portable EDID field extraction checks succeed.
 
 ## AI-Assisted Development
 
