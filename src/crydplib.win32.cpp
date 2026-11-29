@@ -1,7 +1,5 @@
 #include "crydplib.internal.hpp"
 
-#if CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
-
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -86,17 +84,14 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
         while (edid_name[length]) ++length;
         catmm_copy(name, edid_name, length + 1);
     } else {
-        int converted = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, native_name, -1,
-            (char*) name, (int) sizeof(name), 0, 0);
+        int converted = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, native_name, -1, (char*) name, (int) sizeof(name), 0, 0);
         if (!converted) return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x04, 0);
         length = (NUINT) (converted - 1);
     }
-    RESULT appended = crydp_capture_append(state->capture, &display, name, length,
-        manufacturer[0] ? (UTF8) manufacturer : 0);
+    RESULT appended = crydp_capture_append(state->capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
         return RESULT(appended.status, 0x13, 0x05, appended.detail);
-    if (!manufacturer[0] || !display.refresh_rate || !display.orientation ||
-        !display.ppi || !display.scaling_factor)
+    if (!manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor)
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x06, 0);
     return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x07, 0);
 }
@@ -188,8 +183,7 @@ static CATALYST_STATUS_CODE crydp_win_error(DWORD error) {
     }
 }
 
-CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size,
-    CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
+CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     *required = 0;
     HMONITOR handle;
     if (display_size != sizeof(handle))
@@ -248,4 +242,3 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
     return crydp_copy_edid(bytes, (CATALYST_NUINT) size, output, capacity, required);
 }
 
-#endif

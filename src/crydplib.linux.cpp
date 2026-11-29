@@ -35,8 +35,7 @@ static DOUBLE crydp_x11_scale(Display* connection) {
     return *end ? 0.0 : (DOUBLE) dpi / 96.0;
 }
 
-static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection,
-    XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
+static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
     XRRCrtcInfo* crtc = XRRGetCrtcInfo(connection, resources, output->crtc);
     if (!crtc) return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x01, 0);
     const XRRModeInfo* mode = crydp_x11_mode(resources, crtc->mode);
@@ -66,8 +65,7 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection,
         if (mode->modeFlags & RR_DoubleScan) display.refresh_rate /= 2.0;
     }
     if (output->mm_width && output->mm_height)
-        display.ppi = ((DOUBLE) mode->width * 25.4 / (DOUBLE) output->mm_width +
-            (DOUBLE) mode->height * 25.4 / (DOUBLE) output->mm_height) / 2.0;
+        display.ppi = ((DOUBLE) mode->width * 25.4 / (DOUBLE) output->mm_width + (DOUBLE) mode->height * 25.4 / (DOUBLE) output->mm_height) / 2.0;
     XRRFreeCrtcInfo(crtc);
 
     if (output->nameLen < 0 || (unsigned long) output->nameLen > CATALYST_NUINT_MAX)
@@ -84,10 +82,8 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection,
         int format = 0;
         unsigned long length = 0, remaining = 0;
         unsigned char* bytes = 0;
-        int fetched = XRRGetOutputProperty(connection, output_id, edid, 0, 8192,
-            False, False, AnyPropertyType, &type, &format, &length, &remaining, &bytes);
-        if (fetched == Success && type == XA_INTEGER && format == 8 &&
-            bytes && length >= 128 && length <= 32768 && !remaining) {
+        int fetched = XRRGetOutputProperty(connection, output_id, edid, 0, 8192, False, False, AnyPropertyType, &type, &format, &length, &remaining, &bytes);
+        if (fetched == Success && type == XA_INTEGER && format == 8 && bytes && length >= 128 && length <= 32768 && !remaining) {
             crydp_edid_get_descriptor(bytes, descriptor);
             crydp_edid_get_manufacturer(bytes, manufacturer);
         }
@@ -100,12 +96,10 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection,
         length = 0;
         while (descriptor[length]) ++length;
     }
-    RESULT appended = crydp_capture_append(capture, &display, name, length,
-        manufacturer[0] ? (UTF8) manufacturer : 0);
+    RESULT appended = crydp_capture_append(capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
         return RESULT(appended.status, 0x13, 0x05, appended.detail);
-    if (!manufacturer[0] || !display.refresh_rate || !display.orientation ||
-        !display.ppi || !display.scaling_factor)
+    if (!manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor)
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x06, 0);
     return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x12, 0);
 }
@@ -204,8 +198,7 @@ static CATALYST_STATUS_CODE crydp_errno(int error) {
     }
 }
 
-CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size,
-    CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
+CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     *required = 0;
     const CATALYST_BYTE* connector = (const CATALYST_BYTE*) display;
     if (!display_size || connector[display_size - 1] != 0 || !connector[0])

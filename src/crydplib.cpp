@@ -1,7 +1,5 @@
 #include "crydplib.internal.hpp"
 
-#if CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
-
 using namespace catalyst;
 
 struct CRYDP_NAMES {
@@ -27,13 +25,11 @@ RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
 
 /* Descriptor_size excludes termination; manufacturer is null or three ASCII letters.
  * The input record and text are independent of the growing allocation. */
-RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* display,
-    UTF8 descriptor, NUINT descriptor_size, UTF8 manufacturer) {
+RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* display, UTF8 descriptor, NUINT descriptor_size, UTF8 manufacturer) {
     if (capture->count == capture->capacity)
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x11, 0x01, 0);
     NUINT extra = manufacturer ? (NUINT) 5 : (NUINT) 1;
-    if (descriptor_size > CATALYST_NUINT_MAX - extra ||
-        capture->used > CATALYST_NUINT_MAX - descriptor_size - extra)
+    if (descriptor_size > CATALYST_NUINT_MAX - extra || capture->used > CATALYST_NUINT_MAX - descriptor_size - extra)
         return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x11, 0x02, 0);
     NUINT end = capture->used + descriptor_size + extra;
     RESULT result = catmm_realloc(&capture->memory, end);
@@ -47,8 +43,7 @@ RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* disp
     if (descriptor_size) catmm_copy(bytes + names.descriptor, descriptor, descriptor_size);
     bytes[names.descriptor + descriptor_size] = 0;
     if (manufacturer) catmm_copy(bytes + names.manufacturer, manufacturer, 4);
-    catmm_copy(bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) +
-        capture->count * sizeof(CRYDP_NAMES), &names, sizeof(names));
+    catmm_copy(bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) + capture->count * sizeof(CRYDP_NAMES), &names, sizeof(names));
     catmm_copy(bytes + capture->count * sizeof(CRYDPLIB_DISPLAY), display, sizeof(*display));
     ++capture->count;
     capture->used = end;
@@ -60,8 +55,7 @@ static void crydp_capture_finish(CRYDP_CAPTURE* capture) {
     CRYDPLIB_DISPLAY* displays = (CRYDPLIB_DISPLAY*) bytes;
     for (NUINT i = 0; i < capture->count; ++i) {
         CRYDP_NAMES names;
-        catmm_copy(&names, bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) +
-            i * sizeof(CRYDP_NAMES), sizeof(names));
+        catmm_copy(&names, bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) + i * sizeof(CRYDP_NAMES), sizeof(names));
         displays[i].descriptor = bytes + names.descriptor;
         displays[i].manufacturer = names.manufacturer ? bytes + names.manufacturer : 0;
     }
@@ -83,8 +77,7 @@ RESULT crydp_edid_names(POINTER native, NUINT native_size, ASCIIW descriptor, AS
     NUINT required = 0;
     RESULT result = crydp_display_get_edid(native, native_size, 0, 0, &required);
     if (!CATALYST_STATUS_CODE_IS_SUCCESS(result.status)) {
-        if (CATALYST_STATUS_CODE_IS_FATAL(result.status) ||
-            result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED)
+        if (CATALYST_STATUS_CODE_IS_FATAL(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED)
             return RESULT(result.status, 0x12, 0x01, result.detail);
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x12, 0x02, 0);
     }
@@ -115,8 +108,7 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
     *count = 0;
     CRYDP_CAPTURE capture = { 0, 0, 0, 0 };
     RESULT result = crydp_capture_native(&capture, primary);
-    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status) ||
-        !capture.count) {
+    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status) || !capture.count) {
         if (capture.memory) {
             RESULT released = catmm_free(capture.memory);
             if (!CATALYST_STATUS_CODE_IS_SUCCESS(released.status))
@@ -151,14 +143,11 @@ CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display) {
     return RESULT(result.status, 0x04, 0x01, result.detail);
 }
 
-#endif
-
 /* -------------------------------------------------------------------------------------------------
  * C API :: NATIVE EDID OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length,
-    CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
+CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     if (!length) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x01, 0);
     *required = length;
     if (!output) return catalyst::RESULT(CATALYST_STATUS_CODE_SUCCESS, 0x05, 0x02, 0);

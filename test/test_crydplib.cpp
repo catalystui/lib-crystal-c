@@ -95,19 +95,14 @@ static bool unchanged(const CATALYST_BYTE* bytes, size_t n) {
 typedef void (*EdidProcedure)(CATMMLIB_POINTER, CATALYST_ASCIIW);
 
 /* Check both wrappers against known values and protect the writable extent. */
-static void check_field(const CATALYST_BYTE* edid, EdidProcedure c, EdidProcedure cpp,
-    size_t capacity, const char* expected, const char* label) {
+static void check_field(const CATALYST_BYTE* edid, EdidProcedure c, EdidProcedure cpp, size_t capacity, const char* expected, const char* label) {
     CATALYST_BYTE a[16], b[16];
     std::memset(a, 0xA5, sizeof(a));
     std::memset(b, 0xA5, sizeof(b));
     c(edid, a + 1);
     cpp(edid, b + 1);
     size_t length = std::strlen(expected) + 1;
-    bool ok = length <= capacity && std::memcmp(a + 1, expected, length) == 0 &&
-        std::memcmp(b + 1, expected, length) == 0 &&
-        a[0] == 0xA5 && b[0] == 0xA5 &&
-        unchanged(a + 1 + capacity, sizeof(a) - 1 - capacity) &&
-        unchanged(b + 1 + capacity, sizeof(b) - 1 - capacity);
+    bool ok = length <= capacity && std::memcmp(a + 1, expected, length) == 0 && std::memcmp(b + 1, expected, length) == 0 && a[0] == 0xA5 && b[0] == 0xA5 && unchanged(a + 1 + capacity, sizeof(a) - 1 - capacity) && unchanged(b + 1 + capacity, sizeof(b) - 1 - capacity);
     check(ok, label);
     if (!ok) {
         std::printf("  EDID bytes 8 and 9: %02X %02X; expected: %s\n", (unsigned) edid[8], (unsigned) edid[9], expected);
@@ -115,8 +110,7 @@ static void check_field(const CATALYST_BYTE* edid, EdidProcedure c, EdidProcedur
         for (size_t i = 0; i < capacity; ++i)
             std::printf(" %02X/%02X", (unsigned) a[i + 1], (unsigned) b[i + 1]);
         std::printf("\n");
-        std::printf("  Guards: %02X/%02X before; %02X/%02X after\n",
-            (unsigned) a[0], (unsigned) b[0], (unsigned) a[capacity + 1], (unsigned) b[capacity + 1]);
+        std::printf("  Guards: %02X/%02X before; %02X/%02X after\n", (unsigned) a[0], (unsigned) b[0], (unsigned) a[capacity + 1], (unsigned) b[capacity + 1]);
     }
 }
 
@@ -192,24 +186,15 @@ static void test_edid_fields() {
     manufacturer(edid, "DEL", "unused high bit does not affect manufacturer letters");
 }
 
-#if CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
-
 // ------------------------------------------------------------
 // Display snapshot capture and release
 // ------------------------------------------------------------
 static bool valid_number(CATALYST_DOUBLE value) {
-    return value >= -(std::numeric_limits<CATALYST_DOUBLE>::max)() &&
-        value <= (std::numeric_limits<CATALYST_DOUBLE>::max)();
+    return value >= -(std::numeric_limits<CATALYST_DOUBLE>::max)() && value <= (std::numeric_limits<CATALYST_DOUBLE>::max)();
 }
 
 static bool valid_display(const CRYDPLIB_DISPLAY* display) {
-    if (!display->descriptor || !display->width || !display->height ||
-        !valid_number(display->x) || !valid_number(display->y) ||
-        !(display->refresh_rate >= 0 && valid_number(display->refresh_rate)) ||
-        !(display->ppi >= 0 && valid_number(display->ppi)) ||
-        !(display->scaling_factor >= 0 && valid_number(display->scaling_factor)) ||
-        !(display->rotation >= 0 && display->rotation < 360) ||
-        display->orientation > CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) return false;
+    if (!display->descriptor || !display->width || !display->height || !valid_number(display->x) || !valid_number(display->y) || !(display->refresh_rate >= 0 && valid_number(display->refresh_rate)) || !(display->ppi >= 0 && valid_number(display->ppi)) || !(display->scaling_factor >= 0 && valid_number(display->scaling_factor)) || !(display->rotation >= 0 && display->rotation < 360) || display->orientation > CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) return false;
     if (display->manufacturer) {
         for (unsigned i = 0; i < 3; ++i) {
             if (display->manufacturer[i] < 'A' || display->manufacturer[i] > 'Z') return false;
@@ -219,29 +204,23 @@ static bool valid_display(const CRYDPLIB_DISPLAY* display) {
     return true;
 }
 
-static bool valid_capture(CATALYST_RESULT result, CATALYST_CONTEXT_CODE context,
-    const CRYDPLIB_DISPLAY* displays, CATALYST_NUINT count) {
+static bool valid_capture(CATALYST_RESULT result, CATALYST_CONTEXT_CODE context, const CRYDPLIB_DISPLAY* displays, CATALYST_NUINT count) {
     if (result.context != context) return false;
     if (result.status == CATALYST_STATUS_CODE_SUCCESS || result.status == CATALYST_STATUS_CODE_WARNING_PARTIAL)
         return result.operation == 0x04 && result.detail == 0 && displays != 0 && count != 0;
     if (result.status == CATALYST_STATUS_CODE_SUCCESS_NOOP)
         return result.operation == 0x03 && result.detail == 0 && displays == 0 && count == 0;
     if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status))
-        return (result.operation == 0x02 || (result.operation == 0x01 &&
-            result.status == CATALYST_STATUS_CODE_FATAL && result.detail == 0)) && displays == 0 && count == 0;
+        return (result.operation == 0x02 || (result.operation == 0x01 && result.status == CATALYST_STATUS_CODE_FATAL && result.detail == 0)) && displays == 0 && count == 0;
     return false;
 }
 
 static bool capture_unavailable(CATALYST_RESULT result) {
-    return result.status == CATALYST_STATUS_CODE_ERROR_NOT_FOUND ||
-        result.status == CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED ||
-        result.status == CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED ||
-        result.status == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED;
+    return result.status == CATALYST_STATUS_CODE_ERROR_NOT_FOUND || result.status == CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED || result.status == CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED || result.status == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED;
 }
 
 static void print_result(const char* label, CATALYST_RESULT result) {
-    std::printf("%s: %02X %02X %02X %02X\n", label, (unsigned) result.status,
-        (unsigned) result.context, (unsigned) result.operation, (unsigned) result.detail);
+    std::printf("%s: %02X %02X %02X %02X\n", label, (unsigned) result.status, (unsigned) result.context, (unsigned) result.operation, (unsigned) result.detail);
 }
 
 static bool captured(CATALYST_RESULT result, const char* label) {
@@ -257,12 +236,8 @@ static bool captured(CATALYST_RESULT result, const char* label) {
 }
 
 static void print_display(const CRYDPLIB_DISPLAY* display) {
-    std::printf("  %s (%s): %lu x %lu at %.3f Hz, position (%.2f, %.2f)\n",
-        (const char*) display->descriptor, display->manufacturer ? (const char*) display->manufacturer : "unknown",
-        (unsigned long) display->width, (unsigned long) display->height,
-        display->refresh_rate, display->x, display->y);
-    std::printf("    Rotation %.2f, orientation %u, PPI %.2f, scaling %.3f\n",
-        display->rotation, (unsigned) display->orientation, display->ppi, display->scaling_factor);
+    std::printf("  %s (%s): %lu x %lu at %.3f Hz, position (%.2f, %.2f)\n", (const char*) display->descriptor, display->manufacturer ? (const char*) display->manufacturer : "unknown", (unsigned long) display->width, (unsigned long) display->height, display->refresh_rate, display->x, display->y);
+    std::printf("    Rotation %.2f, orientation %u, PPI %.2f, scaling %.3f\n", display->rotation, (unsigned) display->orientation, display->ppi, display->scaling_factor);
 }
 
 static void test_displays() {
@@ -303,14 +278,10 @@ static void test_displays() {
                     if (!valid_display(second + i)) second_valid = false;
                 check(second_valid, "C++ display collection properties");
                 result = catalyst::display::displays_free(second);
-                check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 &&
-                    result.operation == 0x01 && result.detail == 0, "C++ display collection release");
+                check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 && result.operation == 0x01 && result.detail == 0, "C++ display collection release");
             }
         }
-        check(std::memcmp(original, displays, sizeof(original)) == 0 &&
-            descriptor == (const char*) displays->descriptor &&
-            manufacturer == (displays->manufacturer ? (const char*) displays->manufacturer : ""),
-            "original snapshot survives independent capture and release");
+        check(std::memcmp(original, displays, sizeof(original)) == 0 && descriptor == (const char*) displays->descriptor && manufacturer == (displays->manufacturer ? (const char*) displays->manufacturer : ""), "original snapshot survives independent capture and release");
     }
 
     // Check primary capture through both interfaces without assuming a primary
@@ -330,24 +301,13 @@ static void test_displays() {
         }
         if (have_displays) check(primary != displays, "independent primary snapshot storage");
         result = i ? (CATALYST_RESULT) catalyst::display::display_free(primary) : crydp_display_free(primary);
-        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x04 &&
-            result.operation == 0x01 && result.detail == 0, i ? "C++ primary release" : "C primary release");
+        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x04 && result.operation == 0x01 && result.detail == 0, i ? "C++ primary release" : "C primary release");
     }
     if (have_displays) {
         result = crydp_displays_free(displays);
-        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 &&
-            result.operation == 0x01 && result.detail == 0, "C display collection release");
+        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 && result.operation == 0x01 && result.detail == 0, "C display collection release");
     }
 }
-
-#else
-
-static void test_displays() {
-    ++unavailable;
-    std::printf("\nSKIP: display snapshots require 32-bit integers and double precision\n");
-}
-
-#endif
 
 int main(int argc, char** argv) {
     const char* path = 0;
@@ -372,25 +332,20 @@ int main(int argc, char** argv) {
 #else
     const CATALYST_BYTE malformed_operation = 0x10;
 #endif
-    check(matches(r, CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, malformed_operation) && required == 0 &&
-        unchanged(guard, sizeof(guard)), "malformed native representation preserves output");
+    check(matches(r, CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, malformed_operation) && required == 0 && unchanged(guard, sizeof(guard)), "malformed native representation preserves output");
 #else
-    check(matches(r, CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x70) && required == 0 &&
-        unchanged(guard, sizeof(guard)), "unimplemented target preserves output");
+    check(matches(r, CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x70) && required == 0 && unchanged(guard, sizeof(guard)), "unimplemented target preserves output");
 #endif
     DisplayFixture display;
     if (!display.init(path)) {
         ++unavailable; std::printf("SKIP: no native display reference\n");
     } else {
         r = crydp_display_get_edid(display.data, display.size, 0, 0, &required);
-        if (r.status == CATALYST_STATUS_CODE_ERROR_NOT_FOUND || r.status == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED ||
-            r.status == CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED || r.status == CATALYST_STATUS_CODE_ERROR_INVALID_STATE ||
-            r.status == CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED) {
+        if (r.status == CATALYST_STATUS_CODE_ERROR_NOT_FOUND || r.status == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED || r.status == CATALYST_STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED || r.status == CATALYST_STATUS_CODE_ERROR_INVALID_STATE || r.status == CATALYST_STATUS_CODE_ERROR_NOT_IMPLEMENTED) {
             check(r.context == 0x05 && r.operation != 0 && required == 0, "unavailable size query contract");
             CATALYST_NUINT actual = 7;
             CATALYST_RESULT copy = catalyst::display::display_get_edid(display.data, display.size, guard, sizeof(guard), &actual);
-            check(copy.status == r.status && copy.context == r.context && copy.operation == r.operation &&
-                copy.detail == r.detail && actual == 0 && unchanged(guard, sizeof(guard)), "unavailable C++ output preservation");
+            check(copy.status == r.status && copy.context == r.context && copy.operation == r.operation && copy.detail == r.detail && actual == 0 && unchanged(guard, sizeof(guard)), "unavailable C++ output preservation");
             ++unavailable;
             std::printf("SKIP: EDID unavailable (%02X %02X %02X %02X)\n", (unsigned) r.status, (unsigned) r.context, (unsigned) r.operation, (unsigned) r.detail);
         } else if (!matches(r, CATALYST_STATUS_CODE_SUCCESS, 2) || !required || required == CATALYST_NUINT_MAX) {
@@ -407,13 +362,11 @@ int main(int argc, char** argv) {
                 check(matches(r, CATALYST_STATUS_CODE_SUCCESS, 4) && actual == required && bytes[required] == 0xA5, "exact capacity / guard");
                 std::memset(cpp, 0xA5, extent);
                 r = catalyst::display::display_get_edid(display.data, display.size, cpp, (CATALYST_NUINT) extent, &actual);
-                check(matches(r, CATALYST_STATUS_CODE_SUCCESS, 4) && actual == required && cpp[required] == 0xA5 &&
-                    std::memcmp(bytes, cpp, required) == 0, "C++ parity / oversized buffer");
+                check(matches(r, CATALYST_STATUS_CODE_SUCCESS, 4) && actual == required && cpp[required] == 0xA5 && std::memcmp(bytes, cpp, required) == 0, "C++ parity / oversized buffer");
                 for (unsigned i = 0; i < 2; ++i) {
                     std::memset(cpp, 0xA5, extent);
                     r = crydp_display_get_edid(display.data, display.size, cpp, i ? required - 1 : 0, &actual);
-                    check(matches(r, CATALYST_STATUS_CODE_ERROR_BUFFER_OVERFLOW, 3) && actual == required &&
-                        unchanged(cpp, extent), "short buffer preservation");
+                    check(matches(r, CATALYST_STATUS_CODE_ERROR_BUFFER_OVERFLOW, 3) && actual == required && unchanged(cpp, extent), "short buffer preservation");
                 }
                 std::printf("EDID: %lu bytes\n", (unsigned long) required);
             }

@@ -1,7 +1,5 @@
 #include "crydplib.internal.hpp"
 
-#if CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
-
 #import <AppKit/AppKit.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreFoundation/CoreFoundation.h>
@@ -45,21 +43,17 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     DOUBLE fallback_x = (DOUBLE) bounds.size.width * 25.4 / 72.0;
     DOUBLE fallback_y = (DOUBLE) bounds.size.height * 25.4 / 72.0;
     CATALYST_BOOL fallback = CATALYST_FALSE;
-    if ((DOUBLE) size.width >= fallback_x - 1.0 && (DOUBLE) size.width <= fallback_x + 1.0 &&
-        (DOUBLE) size.height >= fallback_y - 1.0 && (DOUBLE) size.height <= fallback_y + 1.0)
+    if ((DOUBLE) size.width >= fallback_x - 1.0 && (DOUBLE) size.width <= fallback_x + 1.0 && (DOUBLE) size.height >= fallback_y - 1.0 && (DOUBLE) size.height <= fallback_y + 1.0)
         fallback = CATALYST_TRUE;
-    if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT ||
-        display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
-        if ((DOUBLE) size.width >= fallback_y - 1.0 && (DOUBLE) size.width <= fallback_y + 1.0 &&
-            (DOUBLE) size.height >= fallback_x - 1.0 && (DOUBLE) size.height <= fallback_x + 1.0)
+    if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT || display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
+        if ((DOUBLE) size.width >= fallback_y - 1.0 && (DOUBLE) size.width <= fallback_y + 1.0 && (DOUBLE) size.height >= fallback_x - 1.0 && (DOUBLE) size.height <= fallback_x + 1.0)
             fallback = CATALYST_TRUE;
     }
     if (!fallback && size.width > 0 && size.height > 0) {
         /* CGDisplayScreenSize is expressed in the display's unrotated axes. */
         DOUBLE mm_x = (DOUBLE) size.width;
         DOUBLE mm_y = (DOUBLE) size.height;
-        if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT ||
-            display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
+        if (display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT || display.orientation == CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED) {
             mm_x = (DOUBLE) size.height;
             mm_y = (DOUBLE) size.width;
         }
@@ -85,12 +79,10 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
             length = (NUINT) size;
         }
     }
-    RESULT appended = crydp_capture_append(capture, &display, name, length,
-        manufacturer[0] ? (UTF8) manufacturer : 0);
+    RESULT appended = crydp_capture_append(capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
         return RESULT(appended.status, 0x13, 0x06, appended.detail);
-    if (!length || !manufacturer[0] || !display.refresh_rate || !display.orientation ||
-        !display.ppi || !display.scaling_factor)
+    if (!length || !manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor)
         return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x07, 0);
     return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x08, 0);
 }
@@ -132,15 +124,13 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
 static CATALYST_BOOL crydp_number(CFDictionaryRef info, CFStringRef key, uint32_t* value) {
     CFTypeRef field = CFDictionaryGetValue(info, key);
     SInt64 n = 0;
-    if (!field || CFGetTypeID(field) != CFNumberGetTypeID() ||
-        !CFNumberGetValue((CFNumberRef) field, kCFNumberSInt64Type, &n) || n < 0 || n > CATALYST_UINT_MAX)
+    if (!field || CFGetTypeID(field) != CFNumberGetTypeID() || !CFNumberGetValue((CFNumberRef) field, kCFNumberSInt64Type, &n) || n < 0 || n > CATALYST_UINT_MAX)
         return CATALYST_FALSE;
     *value = (uint32_t) n;
     return CATALYST_TRUE;
 }
 
-CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size,
-    CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
+CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     *required = 0;
     CGDirectDisplayID id;
     if (display_size != sizeof(id)) return catalyst::RESULT(CATALYST_STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x50, 0);
@@ -167,8 +157,7 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         CATALYST_BOOL present = CATALYST_FALSE;
         for (uint32_t j = 0; j < actual; ++j) {
             if (ids[j] == id) present = CATALYST_TRUE;
-            else if (CGDisplayVendorNumber(ids[j]) == vendor && CGDisplayModelNumber(ids[j]) == product &&
-                (!serial || !CGDisplaySerialNumber(ids[j]) || CGDisplaySerialNumber(ids[j]) == serial)) {
+            else if (CGDisplayVendorNumber(ids[j]) == vendor && CGDisplayModelNumber(ids[j]) == product && (!serial || !CGDisplaySerialNumber(ids[j]) || CGDisplaySerialNumber(ids[j]) == serial)) {
                 status = CATALYST_STATUS_CODE_ERROR_INVALID_STATE; break;
             }
         }
@@ -196,9 +185,7 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         }
         if (!info) continue;
         uint32_t v = 0, p = 0, s = 0;
-        if (!crydp_number(info, CFSTR("DisplayVendorID"), &v) ||
-            !crydp_number(info, CFSTR("DisplayProductID"), &p) || v != vendor || p != product ||
-            (serial && (!crydp_number(info, CFSTR("DisplaySerialNumber"), &s) || s != serial))) {
+        if (!crydp_number(info, CFSTR("DisplayVendorID"), &v) || !crydp_number(info, CFSTR("DisplayProductID"), &p) || v != vendor || p != product || (serial && (!crydp_number(info, CFSTR("DisplaySerialNumber"), &s) || s != serial))) {
             CFRelease(info); continue;
         }
         if (match) { CFRelease(info); status = CATALYST_STATUS_CODE_ERROR_INVALID_STATE; break; }
@@ -230,4 +217,3 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
     return result;
 }
 
-#endif
