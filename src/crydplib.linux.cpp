@@ -1,0 +1,177 @@
+#include "crydplib.internal.hpp"
+
+#if CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
+
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+#include <cfloat>
+#include <X11/extensions/Xrandr.h>
+#include <stdlib.h>
+#include <errno.h>
+
+using namespace catalyst;
+
+static const XRRModeInfo* crydp_x11_mode(const XRRScreenResources* resources, RRMode id) {
+    for (int i = 0; i < resources->nmode; ++i)
+        if (resources->modes[i].id == id) return resources->modes + i;
+    return 0;
+}
+
+static DOUBLE crydp_x11_scale(Display* connection) {
+    const char* value = XGetDefault(connection, "Xft", "dpi");
+    if (!value) return 0.0;
+    char* end = 0;
+    errno = 0;
+    double dpi = strtod(value, &end);
+    if (errno || end == value || !(dpi > 0.0 && dpi <= DBL_MAX)) return 0.0;
+    while (*end == ' ' || *end == '\t' || *end == '\n') ++end;
+    return *end ? 0.0 : (DOUBLE) dpi / 96.0;
+}
+
+static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection,
+    XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
+    XRRCrtcInfo* crtc = XRRGetCrtcInfo(connection, resources, output->crtc);
+    if (!crtc) return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x01, 0);
+    const XRRModeInfo* mode = crydp_x11_mode(resources, crtc->mode);
+    if (!mode || !mode->width || !mode->height) {
+        XRRFreeCrtcInfo(crtc);
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x02, 0);
+    }
+    CRYDPLIB_DISPLAY display;
+    catmm_fill(&display, 0, sizeof(display));
+    display.x = (DOUBLE) crtc->x - origin_x;
+    display.y = (DOUBLE) crtc->y - origin_y;
+    display.scaling_factor = scale;
+    Rotation rotation = crtc->rotation;
+    switch (rotation & (RR_Rotate_0 | RR_Rotate_90 | RR_Rotate_180 | RR_Rotate_270)) {
+        case RR_Rotate_0: display.rotation = 0.0; display.orientation = CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE; break;
+        case RR_Rotate_90: display.rotation = 270.0; display.orientation = CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED; break;
+        case RR_Rotate_180: display.rotation = 180.0; display.orientation = CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED; break;
+        case RR_Rotate_270: display.rotation = 90.0; display.orientation = CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT; break;
+        default: break;
+    }
+    BOOL rotated = (rotation & (RR_Rotate_90 | RR_Rotate_270)) ? TRUE : FALSE;
+    display.width = (CATALYST_UINT) (rotated ? mode->height : mode->width);
+    display.height = (CATALYST_UINT) (rotated ? mode->width : mode->height);
+    if (mode->hTotal && mode->vTotal && mode->dotClock) {
+        display.refresh_rate = (DOUBLE) mode->dotClock / ((DOUBLE) mode->hTotal * (DOUBLE) mode->vTotal);
+        if (mode->modeFlags & RR_Interlace) display.refresh_rate *= 2.0;
+        if (mode->modeFlags & RR_DoubleScan) display.refresh_rate /= 2.0;
+    }
+    if (output->mm_width && output->mm_height)
+        display.ppi = ((DOUBLE) mode->width * 25.4 / (DOUBLE) output->mm_width +
+            (DOUBLE) mode->height * 25.4 / (DOUBLE) output->mm_height) / 2.0;
+    XRRFreeCrtcInfo(crtc);
+
+    if (output->nameLen < 0 || (unsigned long) output->nameLen > CATALYST_NUINT_MAX)
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x03, 0);
+    /* RandR connector names are byte strings. Reject non-ASCII names rather
+     * than publishing arbitrary native bytes as UTF-8. */
+    for (int i = 0; i < output->nameLen; ++i)
+        if ((unsigned char) output->name[i] < 0x20 || (unsigned char) output->name[i] > 0x7E)
+            return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x04, 0);
+    CATALYST_ASCII_CODE_UNIT descriptor[14] = { 0 }, manufacturer[4] = { 0 };
+    Atom edid = XInternAtom(connection, "EDID", True);
+    if (edid != None) {
+        Atom type = None;
+        int format = 0;
+        unsigned long length = 0, remaining = 0;
+        unsigned char* bytes = 0;
+        int fetched = XRRGetOutputProperty(connection, output_id, edid, 0, 8192,
+            False, False, AnyPropertyType, &type, &format, &length, &remaining, &bytes);
+        if (fetched == Success && type == XA_INTEGER && format == 8 &&
+            bytes && length >= 128 && length <= 32768 && !remaining) {
+            crydp_edid_get_descriptor(bytes, descriptor);
+            crydp_edid_get_manufacturer(bytes, manufacturer);
+        }
+        if (bytes) XFree(bytes);
+    }
+    UTF8 name = (UTF8) output->name;
+    NUINT length = (NUINT) output->nameLen;
+    if (descriptor[0]) {
+        name = descriptor;
+        length = 0;
+        while (descriptor[length]) ++length;
+    }
+    RESULT appended = crydp_capture_append(capture, &display, name, length,
+        manufacturer[0] ? (UTF8) manufacturer : 0);
+    if (!CATALYST_STATUS_CODE_IS_SUCCESS(appended.status))
+        return RESULT(appended.status, 0x13, 0x05, appended.detail);
+    if (!manufacturer[0] || !display.refresh_rate || !display.orientation ||
+        !display.ppi || !display.scaling_factor)
+        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x06, 0);
+    return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x12, 0);
+}
+
+RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) {
+    /* XWayland outputs need not describe the physical desktop. Native
+     * Wayland enumeration is a separate, not-yet-implemented backend. */
+    const char* wayland = getenv("WAYLAND_DISPLAY");
+    if (wayland && *wayland) return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x07, 0);
+    Display* connection = XOpenDisplay(0);
+    if (!connection) return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x13, 0x08, 0);
+    int major = 0, minor = 0;
+    if (!XRRQueryVersion(connection, &major, &minor) || major < 1 || (major == 1 && minor < 3)) {
+        XCloseDisplay(connection);
+        return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, 0x13, 0x09, 0);
+    }
+    Window root = DefaultRootWindow(connection);
+    XRRScreenResources* resources = XRRGetScreenResourcesCurrent(connection, root);
+    if (!resources) {
+        XCloseDisplay(connection);
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0A, 0);
+    }
+    RROutput primary = XRRGetOutputPrimary(connection, root);
+    DOUBLE origin_x = 0.0, origin_y = 0.0;
+    RESULT result(STATUS_CODE_SUCCESS, 0x13, 0x0B, 0);
+    if (primary != None) {
+        XRROutputInfo* output = XRRGetOutputInfo(connection, resources, primary);
+        if (!output) result = RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x0C, 0);
+        else {
+            if (output->connection == RR_Connected && output->crtc != None) {
+                XRRCrtcInfo* crtc = XRRGetCrtcInfo(connection, resources, output->crtc);
+                if (!crtc) result = RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x0D, 0);
+                else {
+                    origin_x = (DOUBLE) crtc->x;
+                    origin_y = (DOUBLE) crtc->y;
+                    XRRFreeCrtcInfo(crtc);
+                }
+            } else primary = None;
+            XRRFreeOutputInfo(output);
+        }
+    }
+    if (CATALYST_STATUS_CODE_IS_SUCCESS(result.status)) {
+        if (primary_only && primary == None) result = RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0E, 0);
+        else if (resources->noutput < 0 || (unsigned long) resources->noutput > CATALYST_NUINT_MAX)
+            result = RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x0F, 0);
+        else if (!resources->noutput) result = RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x10, 0);
+        else {
+            result = crydp_capture_init(capture, primary_only ? (NUINT) 1 : (NUINT) resources->noutput);
+            if (CATALYST_STATUS_CODE_IS_SUCCESS(result.status)) {
+                DOUBLE scale = crydp_x11_scale(connection);
+                if (primary == None) result = RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x13, 0);
+                for (int i = 0; i < resources->noutput; ++i) {
+                    RROutput id = resources->outputs[i];
+                    if (primary_only && id != primary) continue;
+                    XRROutputInfo* output = XRRGetOutputInfo(connection, resources, id);
+                    if (!output) {
+                        result = RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x11, 0);
+                        break;
+                    }
+                    if (output->connection == RR_Connected && output->crtc != None) {
+                        RESULT captured = crydp_x11_display(capture, connection, resources, id, output, origin_x, origin_y, scale);
+                        if (!CATALYST_STATUS_CODE_IS_SUCCESS(captured.status)) result = captured;
+                    }
+                    XRRFreeOutputInfo(output);
+                    if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status))
+                        break;
+                }
+            }
+        }
+    }
+    XRRFreeScreenResources(resources);
+    XCloseDisplay(connection);
+    return result;
+}
+
+#endif
