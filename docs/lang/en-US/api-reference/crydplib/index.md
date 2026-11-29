@@ -2,13 +2,15 @@
 
 Provides owned display snapshots, native EDID retrieval, and EDID descriptor and manufacturer extraction.
 
-**C Header:** `crydplib.h`  
-**C++ Header:** `crydplib.hpp`  
-**Namespace:** `catalyst::display`  
-**Library:** `crydp`  
+**C Header:** `crydplib.h`
+**C++ Header:** `crydplib.hpp`
+**Namespace:** `catalyst::display`
+**Library:** `crydp`
 **Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core)
 
 ## Usage Notes
+
+CRYDPLIB requires `CATALYST_SUPPORTS_32BIT` and `CATALYST_SUPPORTS_DOUBLE` to be 1. Including either public header on a target without these representations produces a compile-time error, including when using only EDID operations.
 
 Display capture returns contiguous, read-only records and terminated strings owned by CRYDPLIB. Each capture is independent. Release the original pointer through the corresponding free operation after all borrowers have finished. A collection is released as a whole. Do not modify records, free their strings, release individual collection elements, or use a snapshot after release. Empty capture and absent primary return null and need no release.
 
@@ -72,7 +74,7 @@ typedef CATALYST_BYTE CRYDPLIB_DISPLAY_ORIENTATION;
 
 ### CRYDPLIB_DISPLAY
 
-A snapshot of the properties of a visual display. <span data-heading-badge="CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT and CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+A snapshot of the properties of a visual display.
 
 ```c
 typedef struct CRYDPLIB_DISPLAY {
@@ -92,14 +94,14 @@ typedef struct CRYDPLIB_DISPLAY {
 
 **Fields:**
 
-`descriptor` — Terminated UTF-8 display name; empty if unavailable.  
-`manufacturer` — Terminated UTF-8 EISA manufacturer identifier, or null if unavailable.  
-`refresh_rate` — Current mode refresh rate in hertz; zero if unavailable.  
-`x`, `y` — Desktop position relative to the primary display, or native desktop origin when no primary is designated. Positive axes extend right and down.  
-`width`, `height` — Current display mode extent in pixels.  
-`rotation` — Clockwise rotation in degrees; zero if unavailable.  
-`orientation` — Cardinal orientation or unknown.  
-`ppi` — Estimated physical pixels per inch; zero if unavailable.  
+`descriptor` — Terminated UTF-8 display name; empty if unavailable.
+`manufacturer` — Terminated UTF-8 EISA manufacturer identifier, or null if unavailable.
+`refresh_rate` — Current mode refresh rate in hertz; zero if unavailable.
+`x`, `y` — Desktop position relative to the primary display, or native desktop origin when no primary is designated. Positive axes extend right and down.
+`width`, `height` — Current display mode extent in pixels.
+`rotation` — Clockwise rotation in degrees; zero if unavailable.
+`orientation` — Cardinal orientation or unknown.
+`ppi` — Estimated physical pixels per inch; zero if unavailable.
 `scaling_factor` — System scaling ratio, where 1.0 represents 100%; zero if unavailable.
 
 **C++ equivalent:** `catalyst::display::DISPLAY` (alias of the C structure).
@@ -110,42 +112,42 @@ typedef struct CRYDPLIB_DISPLAY {
 
 Orientation unavailable.
 
-**Value:** `0x00`  
+**Value:** `0x00`
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_UNKNOWN`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE
 
 Landscape (0° clockwise).
 
-**Value:** `0x01`  
+**Value:** `0x01`
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_LANDSCAPE`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT
 
 Portrait (90° clockwise).
 
-**Value:** `0x02`  
+**Value:** `0x02`
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_PORTRAIT`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED
 
 Flipped landscape (180° clockwise).
 
-**Value:** `0x03`  
+**Value:** `0x03`
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED
 
 Flipped portrait (270° clockwise).
 
-**Value:** `0x04`  
+**Value:** `0x04`
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_PORTRAIT_FLIPPED`
 
 ## Functions
 
 ### crydp_displays_get
 
-<span data-heading-badge="CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT and CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+
 
 ```c
 CATALYST_RESULT crydp_displays_get(
@@ -158,7 +160,7 @@ Capture all currently available displays into one contiguous owned allocation. S
 
 **Parameters:**
 
-`displays` — Writable output slot receiving the original collection pointer; do not overwrite an unreleased collection pointer.  
+`displays` — Writable output slot receiving the original collection pointer; do not overwrite an unreleased collection pointer.
 `count` — Separate writable output slot receiving the number of records.
 
 **C++ equivalent:** `catalyst::display::displays_get`.
@@ -191,7 +193,7 @@ Capture all currently available displays into one contiguous owned allocation. S
 
 ### crydp_displays_free
 
-<span data-heading-badge="CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT and CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+
 
 ```c
 CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays);
@@ -219,7 +221,7 @@ Release a captured collection and all of its strings. On success all associated 
 
 ### crydp_display_get_primary
 
-<span data-heading-badge="CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT and CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+
 
 ```c
 CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display);
@@ -261,7 +263,7 @@ Capture the designated primary display independently of any existing snapshot. S
 
 ### crydp_display_free
 
-<span data-heading-badge="CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT and CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+
 
 ```c
 CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display);
@@ -303,10 +305,10 @@ Retrieve raw native EDID bytes for a native display reference. To query the exte
 
 **Parameters:**
 
-`display` — Readable native reference: address of a Windows HMONITOR value, address of a Darwin CGDirectDisplayID value, or terminated UTF-8 Linux DRM connector directory path (not the EDID file itself).  
-`display_size` — Readable byte extent of the reference, including the terminator for a path.  
-`output` — Writable byte buffer, or null for a size query.  
-`capacity` — Writable extent in bytes; zero for a size query.  
+`display` — Readable native reference: address of a Windows HMONITOR value, address of a Darwin CGDirectDisplayID value, or terminated UTF-8 Linux DRM connector directory path (not the EDID file itself).
+`display_size` — Readable byte extent of the reference, including the terminator for a path.
+`output` — Writable byte buffer, or null for a size query.
+`capacity` — Writable extent in bytes; zero for a size query.
 `required` — Writable output slot, not overlapping either buffer, receiving the native byte count. The reference and output buffer must also not overlap.
 
 **C++ equivalent:** `catalyst::display::display_get_edid`.
@@ -449,7 +451,7 @@ Extract the first decodable monitor-name descriptor from the four descriptor slo
 
 **Parameters:**
 
-`edid` — At least 128 readable bytes of a base block.  
+`edid` — At least 128 readable bytes of a base block.
 `output` — At least 14 writable ASCII code units including termination, not overlapping the EDID.
 
 **C++ equivalent:** `catalyst::display::edid_get_descriptor`.
@@ -466,7 +468,7 @@ Extract the three EISA letters from bytes 8 and 9 of the base block. Each five-b
 
 **Parameters:**
 
-`edid` — At least 128 readable bytes of a base block.  
+`edid` — At least 128 readable bytes of a base block.
 `output` — At least four writable ASCII code units including termination, not overlapping the EDID.
 
 **C++ equivalent:** `catalyst::display::edid_get_manufacturer`.

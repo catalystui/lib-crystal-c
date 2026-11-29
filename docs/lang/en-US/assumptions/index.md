@@ -20,9 +20,9 @@ Public interfaces use the C ABI. The C++ aliases preserve the C types and inline
 
 ## Numerics and Arithmetic
 
-Core's byte-compatible arithmetic is a foundational portability guarantee, not a requirement to emulate unavailable native windowing capabilities. Use Catalyst-defined representations, including intermediate arithmetic, where the operation permits. Native values are converted at platform boundaries. `CATALYST_SUPPORTS_*` describes available representations rather than processor width; a contract requiring an optional representation is exposed only when that representation is available.
+Core's byte-compatible arithmetic is a foundational portability guarantee, not a requirement to emulate unavailable native windowing capabilities. Use Catalyst-defined representations, including intermediate arithmetic, where the operation permits. Native values are converted at platform boundaries. `CATALYST_SUPPORTS_*` describes available representations rather than processor width; a library requiring optional representations may reject unsupported targets at compile time. CRYDPLIB requires 32-bit and double-precision support.
 
-Memory extents and counts use `CATALYST_NUINT`. Text uses the corresponding Core encoding types. Native byte order, numeric layout and alignment are not assumed to be universal. CRYDPLIB's EDID field extraction uses bytes independently of the optional display snapshot representations.
+Memory extents and counts use `CATALYST_NUINT`. Text uses the corresponding Core encoding types. Native byte order, numeric layout and alignment are not assumed to be universal. CRYDPLIB's EDID field extraction uses bytes, although including its public headers requires the library's supported representations.
 
 ## Validation
 

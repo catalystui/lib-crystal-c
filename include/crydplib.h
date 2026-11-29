@@ -19,6 +19,14 @@ extern "C" {
     #define CRYDPLIB_API
 #endif
 
+/** Ensure required platform support for CRYDPLIB. */
+#if !CATALYST_SUPPORTS_32BIT
+    #error "CRYDPLIB requires 32-bit support."
+#endif
+#if !CATALYST_SUPPORTS_DOUBLE
+    #error "CRYDPLIB requires double precision support."
+#endif
+
 /* -------------------------------------------------------------------------------------------------
  * C API :: DISPLAY DEFINITIONS
  * ------------------------------------------------------------------------------------------------- */
