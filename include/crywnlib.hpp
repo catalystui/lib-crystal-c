@@ -13,28 +13,33 @@ namespace window {
  * C++ API :: WINDOW DEFINITIONS
  * ------------------------------------------------------------------------------------------------- */
 
+/** A logical, interactive, visual or graphical window into the system. */
 typedef ::CRYWNLIB_WINDOW WINDOW;
+/** The fullscreen mode of a window. */
 typedef ::CRYWNLIB_WINDOW_FULLSCREEN_MODE WINDOW_FULLSCREEN_MODE;
 
 static const WINDOW_FULLSCREEN_MODE WINDOW_FULLSCREEN_MODE_WINDOWED = CRYWNLIB_WINDOW_FULLSCREEN_MODE_WINDOWED;
 static const WINDOW_FULLSCREEN_MODE WINDOW_FULLSCREEN_MODE_BORDERLESS = CRYWNLIB_WINDOW_FULLSCREEN_MODE_BORDERLESS;
 static const WINDOW_FULLSCREEN_MODE WINDOW_FULLSCREEN_MODE_FULLSCREEN = CRYWNLIB_WINDOW_FULLSCREEN_MODE_FULLSCREEN;
 
-#if CATALYST_SUPPORTS_16BIT && CATALYST_SUPPORTS_32BIT && CATALYST_SUPPORTS_DOUBLE
-
 static const UINT WINDOW_DEFAULT_WIDTH = CRYWNLIB_WINDOW_DEFAULT_WIDTH;
 static const UINT WINDOW_DEFAULT_HEIGHT = CRYWNLIB_WINDOW_DEFAULT_HEIGHT;
 static const UTF8 WINDOW_DEFAULT_TITLE = (UTF8)CRYWNLIB_WINDOW_DEFAULT_TITLE;
 
+/** An icon for a window, represented by RGBA pixels. */
 typedef ::CRYWNLIB_WINDOW_ICON WINDOW_ICON;
+/** Options for constructing a window. */
 typedef ::CRYWNLIB_WINDOW_OPTIONS WINDOW_OPTIONS;
 
 /* -------------------------------------------------------------------------------------------------
  * C++ API :: WINDOW EVENTS
  * ------------------------------------------------------------------------------------------------- */
 
+/** Events owned by a window. */
 typedef ::CRYWNLIB_WINDOW_EVENTS WINDOW_EVENTS;
+/** Arguments passed to errored subscribers. */
 typedef ::CRYWNLIB_WINDOW_ERROR_ARGS WINDOW_ERROR_ARGS;
+/** Arguments passed to closing subscribers. */
 typedef ::CRYWNLIB_WINDOW_CLOSING_ARGS WINDOW_CLOSING_ARGS;
 
 /* -------------------------------------------------------------------------------------------------
@@ -46,7 +51,7 @@ inline void window_options_init(WINDOW_OPTIONS* options) {
     ::crywn_window_options_init(options);
 }
 
-/** Allocate a logical window and initialize events without creating the native window. */
+/** Allocate a logical window and its events, copying title and icons; requires a live dispatcher. Failure outputs null unless cleanup fails (free only). */
 inline RESULT window_init(WINDOW** window, const WINDOW_OPTIONS* options) {
     return ::crywn_window_init(window, options);
 }
@@ -56,7 +61,7 @@ inline RESULT window_create(WINDOW* window) {
     return ::crywn_window_create(window);
 }
 
-/** Release an initialized, closed or failed window after all borrowers finish. */
+/** Release an initialized, closed or failed window after all borrowers finish; retain the pointer for cleanup retry only on failure. */
 inline RESULT window_free(WINDOW* window) {
     return ::crywn_window_free(window);
 }
@@ -65,7 +70,7 @@ inline RESULT window_free(WINDOW* window) {
  * C++ API :: EVENT OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Borrow owned events until free; subscribe or unsubscribe only at quiescence. */
+/** Borrow events until free; change subscriptions only at quiescence. Do not independently initialize, invoke, free or replace them. */
 inline WINDOW_EVENTS* window_get_events(WINDOW* window) {
     return ::crywn_window_get_events(window);
 }
@@ -79,12 +84,12 @@ inline DISPATCHER* window_get_dispatcher(const WINDOW* window) {
     return ::crywn_window_get_dispatcher(window);
 }
 
-/** Borrow native handles, primary first, until replacement or native teardown. */
+/** Borrow native handles, primary first, until replacement or teardown; outputs null and zero count without a native window. */
 inline void window_get_native_handles(const WINDOW* window, const NINT** handles, NUINT* count) {
     ::crywn_window_get_native_handles(window, handles, count);
 }
 
-/** Retrieve the polling interval: zero is passive, positive values are milliseconds, */
+/** Retrieve the polling interval: zero is passive, positive values are milliseconds, CATALYST_USHORT_MAX is unlimited. */
 inline USHORT window_get_poll_rate(const WINDOW* window) {
     return ::crywn_window_get_poll_rate(window);
 }
@@ -94,7 +99,7 @@ inline RESULT window_set_poll_rate(WINDOW* window, USHORT rate) {
     return ::crywn_window_set_poll_rate(window, rate);
 }
 
-/** Retrieve a read-only window-owned display snapshot, borrowed until the next display retrieval or close. */
+/** Borrow a window-owned display snapshot until the next retrieval or close; do not free it. Absence or failure outputs null. */
 inline RESULT window_get_display(const WINDOW* window, const display::DISPLAY** display) {
     return ::crywn_window_get_display(window, display);
 }
@@ -120,13 +125,7 @@ inline RESULT window_get_size(const WINDOW* window, UINT* width, UINT* height) {
 }
 
 /** Retrieve minimum and maximum window dimensions. */
-inline RESULT window_get_size_limits(
-    const WINDOW* window,
-    UINT* min_width,
-    UINT* min_height,
-    UINT* max_width,
-    UINT* max_height
-) {
+inline RESULT window_get_size_limits(const WINDOW* window, UINT* min_width, UINT* min_height, UINT* max_width, UINT* max_height) {
     return ::crywn_window_get_size_limits(window, min_width, min_height, max_width, max_height);
 }
 
@@ -199,18 +198,12 @@ inline RESULT window_set_size_limits(WINDOW* window, UINT min_width, UINT min_he
     return ::crywn_window_set_size_limits(window, min_width, min_height, max_width, max_height);
 }
 
-/** Set the fullscreen mode. Null display selects the current display; zero dimensions select display defaults. */
-inline RESULT window_set_fullscreen(
-    WINDOW* window,
-    WINDOW_FULLSCREEN_MODE mode,
-    const display::DISPLAY* display,
-    UINT width,
-    UINT height
-) {
+/** Set fullscreen mode; null display selects the current display, zero dimensions select display defaults. Keep the supplied snapshot live through the call. */
+inline RESULT window_set_fullscreen(WINDOW* window, WINDOW_FULLSCREEN_MODE mode, const display::DISPLAY* display, UINT width, UINT height) {
     return ::crywn_window_set_fullscreen(window, mode, display, width, height);
 }
 
-/** Set icons from readable RGBA data; retain no caller-owned pixel storage. */
+/** Set icons from readable RGBA data without retaining caller storage; null icons are allowed when count is zero. */
 inline RESULT window_set_icons(WINDOW* window, const WINDOW_ICON* icons, NUINT count) {
     return ::crywn_window_set_icons(window, icons, count);
 }
@@ -260,12 +253,10 @@ inline RESULT window_exit(WINDOW* window) {
     return ::crywn_window_exit(window);
 }
 
-/** Wait until the window closes. The owning thread must continue servicing native events */
+/** Wait for closure while the owning thread services native events and dispatcher work; do not block its progress from a callback. */
 inline RESULT window_wait(WINDOW* window) {
     return ::crywn_window_wait(window);
 }
-
-#endif
 
 } /* namespace window */
 } /* namespace catalyst */
