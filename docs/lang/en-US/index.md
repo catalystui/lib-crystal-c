@@ -96,16 +96,15 @@ target_link_libraries(my_application PRIVATE Catalyst::crydp_static)
 
 On Linux, the display snapshot backend requires the X11 and XRandR development libraries at configuration time and an accessible X11 session at runtime. Without those libraries the snapshot backend reports that it is not implemented; raw DRM EDID retrieval remains available independently. macOS uses AppKit, CoreGraphics, CoreFoundation, and IOKit; Windows uses native monitor and device APIs.
 
-### Verification and performance
+### Verification
 
-Standalone builds enable `CATALYST_CRYSTAL_BUILD_TESTS` by default. Nested builds can enable it explicitly. The build produces `test_crydplib` and `perf_crydplib` in the target's runtime output directory. Run them from that directory (on Windows use the `.exe` extension):
+Standalone builds enable `CATALYST_CRYSTAL_BUILD_TESTS` by default. Nested builds can enable it explicitly. The build produces `test_crydplib` in the target's runtime output directory. Run it from that directory (on Windows use the `.exe` extension):
 
 ```powershell
 ./test_crydplib
-./perf_crydplib
 ```
 
-Release builds are appropriate for benchmarking. Both programs can accept a Linux DRM connector directory as an argument. Hardware-dependent operations may be unavailable even when the portable EDID field extraction checks succeed.
+The verification program can accept a Linux DRM connector directory as an argument. Hardware-dependent operations may be unavailable even when the portable EDID field extraction checks succeed.
 
 ## AI-Assisted Development
 
