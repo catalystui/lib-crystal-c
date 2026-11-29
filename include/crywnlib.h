@@ -1,6 +1,7 @@
 #ifndef CRYWNLIB_H
 #define CRYWNLIB_H
 #include "catalyst.h"
+
 /** Ensure required platform support for CRYWNLIB. */
 #if !CATALYST_SUPPORTS_16BIT
     #error "CRYWNLIB requires 16-bit support."
