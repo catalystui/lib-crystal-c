@@ -43,19 +43,13 @@ foreach(DEPENDENCY Catalyst::catmm_static Catalyst::catmm_shared Catalyst::catte
 endforeach()
 
 set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.unsupported.cpp)
-set(CRYDPLIB_EDID_SOURCE src/crydplib.edid.unsupported.cpp)
 if(TARGET_PLATFORM_WIN32)
     set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.win32.cpp)
-    set(CRYDPLIB_EDID_SOURCE src/crydplib.edid.win32.cpp)
 elseif(TARGET_PLATFORM_DARWIN)
     set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.darwin.mm)
-    set(CRYDPLIB_EDID_SOURCE src/crydplib.edid.darwin.cpp)
 elseif(TARGET_PLATFORM_LINUX)
-    set(CRYDPLIB_EDID_SOURCE src/crydplib.edid.linux.cpp)
+    set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.linux.cpp)
     find_package(X11 QUIET)
-    if(TARGET X11::X11 AND TARGET X11::Xrandr)
-        set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.linux.cpp)
-    endif()
 endif()
 
 add_library(crydplib_shared SHARED)
@@ -66,10 +60,7 @@ configure_target(
     SOURCES
         src/crydplib.cpp
         src/crydplib.internal.hpp
-        src/crydplib.edid.cpp
-        src/crydplib.edid.internal.hpp
         ${CRYDPLIB_PLATFORM_SOURCE}
-        ${CRYDPLIB_EDID_SOURCE}
 )
 target_compile_definitions(crydplib_shared PRIVATE CRYDPLIB_EXPORTS INTERFACE CRYDPLIB_USE_DLL)
 foreach(KIND shared static)
@@ -82,8 +73,13 @@ foreach(KIND shared static)
         target_link_libraries(${TARGET_NAME} PRIVATE user32 gdi32 setupapi advapi32)
     elseif(TARGET_PLATFORM_DARWIN)
         target_link_libraries(${TARGET_NAME} PRIVATE "-framework AppKit" "-framework CoreGraphics" "-framework CoreFoundation" "-framework IOKit")
-    elseif(CRYDPLIB_PLATFORM_SOURCE STREQUAL "src/crydplib.linux.cpp")
-        target_link_libraries(${TARGET_NAME} PRIVATE X11::X11 X11::Xrandr)
+    elseif(TARGET_PLATFORM_LINUX)
+        if(TARGET X11::X11 AND TARGET X11::Xrandr)
+            target_compile_definitions(${TARGET_NAME} PRIVATE CRYDPLIB_HAS_X11=1)
+            target_link_libraries(${TARGET_NAME} PRIVATE X11::X11 X11::Xrandr)
+        else()
+            target_compile_definitions(${TARGET_NAME} PRIVATE CRYDPLIB_HAS_X11=0)
+        endif()
     endif()
     add_library(Catalyst::crydp_${KIND} ALIAS ${TARGET_NAME})
 endforeach()
