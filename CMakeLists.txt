@@ -87,3 +87,18 @@ foreach(KIND shared static)
     endif()
     add_library(Catalyst::crydp_${KIND} ALIAS ${TARGET_NAME})
 endforeach()
+
+option(CATALYST_CRYSTAL_BUILD_TESTS "Build Crystal's standalone verification programs" ${PROJECT_IS_TOP_LEVEL})
+if(CATALYST_CRYSTAL_BUILD_TESTS)
+    define_test_executables(
+        STATIC_DEPENDS
+            crydplib_static
+        SHARED_DEPENDS
+            crydplib_shared
+    )
+    if(TARGET_PLATFORM_WIN32)
+        target_link_libraries(test_crydplib PRIVATE user32)
+    elseif(TARGET_PLATFORM_DARWIN)
+        target_link_libraries(test_crydplib PRIVATE "-framework CoreGraphics")
+    endif()
+endif()
