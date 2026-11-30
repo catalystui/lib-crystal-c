@@ -2,10 +2,13 @@
 
 Provides owned display snapshots, native EDID retrieval, and EDID descriptor and manufacturer extraction.
 
-**C Header:** `crydplib.h`
-**C++ Header:** `crydplib.hpp`
-**Namespace:** `catalyst::display`
-**Library:** `crydp`
+<span data-heading-badge="CATALYST_SUPPORTS_32BIT" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_32BIT to be 1"></span>
+<span data-heading-badge="CATALYST_SUPPORTS_DOUBLE" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CATALYST_SUPPORTS_DOUBLE to be 1"></span>
+
+**C Header:** `crydplib.h`  
+**C++ Header:** `crydplib.hpp`  
+**Namespace:** `catalyst::display`  
+**Library:** `crydp`  
 **Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core)
 
 ## Usage Notes
@@ -94,14 +97,14 @@ typedef struct CRYDPLIB_DISPLAY {
 
 **Fields:**
 
-`descriptor` — Terminated UTF-8 display name; empty if unavailable.
-`manufacturer` — Terminated UTF-8 EISA manufacturer identifier, or null if unavailable.
+`descriptor` — Terminated UTF-8 display name; empty if unavailable.  
+`manufacturer` — Terminated UTF-8 EISA manufacturer identifier, or null if unavailable.  
 `refresh_rate` — Current mode refresh rate in hertz; zero if unavailable.
 `x`, `y` — Desktop position relative to the primary display, or native desktop origin when no primary is designated. Positive axes extend right and down.
 `width`, `height` — Current display mode extent in pixels.
-`rotation` — Clockwise rotation in degrees; zero if unavailable.
-`orientation` — Cardinal orientation or unknown.
-`ppi` — Estimated physical pixels per inch; zero if unavailable.
+`rotation` — Clockwise rotation in degrees; zero if unavailable.  
+`orientation` — Cardinal orientation or unknown.  
+`ppi` — Estimated physical pixels per inch; zero if unavailable.  
 `scaling_factor` — System scaling ratio, where 1.0 represents 100%; zero if unavailable.
 
 **C++ equivalent:** `catalyst::display::DISPLAY` (alias of the C structure).
@@ -147,20 +150,15 @@ Flipped portrait (270° clockwise).
 
 ### crydp_displays_get
 
-
-
 ```c
-CATALYST_RESULT crydp_displays_get(
-    const CRYDPLIB_DISPLAY** displays,
-    CATALYST_NUINT* count
-);
+CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, CATALYST_NUINT* count);
 ```
 
 Capture all currently available displays into one contiguous owned allocation. Success or a partial warning publishes read-only records and their strings; absence or failure sets both outputs to zero. No stable enumeration order or persistent display identity is guaranteed. Native display configuration can change between captures. Darwin requires the main thread; X11 access must be serialized unless Xlib threading was initialized before any Xlib operation.
 
 **Parameters:**
 
-`displays` — Writable output slot receiving the original collection pointer; do not overwrite an unreleased collection pointer.
+`displays` — Writable output slot receiving the original collection pointer; do not overwrite an unreleased collection pointer.  
 `count` — Separate writable output slot receiving the number of records.
 
 **C++ equivalent:** `catalyst::display::displays_get`.
@@ -193,17 +191,15 @@ Capture all currently available displays into one contiguous owned allocation. S
 
 ### crydp_displays_free
 
-
-
 ```c
 CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays);
 ```
 
-Release a captured collection and all of its strings. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry, without accessing the collection contents.
+Release a captured collection and all of its strings; null is a successful no-op. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry, without accessing the collection contents.
 
 **Parameters:**
 
-`displays` — Original non-null pointer returned by a successful or partially successful collection capture. All borrowers must have finished.
+`displays` — Original pointer returned by a successful or partially successful collection capture. Null requires no release. All borrowers must have finished.
 
 **C++ equivalent:** `catalyst::display::displays_free`.
 
@@ -214,14 +210,13 @@ Release a captured collection and all of its strings. On success all associated 
 | Result | Status | Operation | Detail |
 | --- | --- | --- | --- |
 | `0x00020100` | `SUCCESS` | Release complete | — |
+| `0x01020200` | `SUCCESS_NOOP` | Null snapshot requires no release | — |
 | `0x82020100` | `ERROR_INVALID_STATE` | Core native release failed; retry with original pointer | — |
 | `0x84020100` | `ERROR_ACCESS_DENIED` | Core native release failed; retry with original pointer | — |
 
 **See Also:** [crydp_displays_get](#crydp_displays_get)
 
 ### crydp_display_get_primary
-
-
 
 ```c
 CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display);
@@ -263,17 +258,15 @@ Capture the designated primary display independently of any existing snapshot. S
 
 ### crydp_display_free
 
-
-
 ```c
 CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display);
 ```
 
-Release a single captured primary display and its strings. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry without accessing the snapshot.
+Release a single captured primary display and its strings; null is a successful no-op. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry without accessing the snapshot.
 
 **Parameters:**
 
-`display` — Original non-null pointer returned by primary display capture. All borrowers must have finished.
+`display` — Original pointer returned by primary display capture. Null requires no release. All borrowers must have finished.
 
 **C++ equivalent:** `catalyst::display::display_free`.
 
@@ -284,6 +277,7 @@ Release a single captured primary display and its strings. On success all associ
 | Result | Status | Operation | Detail |
 | --- | --- | --- | --- |
 | `0x00040100` | `SUCCESS` | Release complete | — |
+| `0x01040200` | `SUCCESS_NOOP` | Null snapshot requires no release | — |
 | `0x82040100` | `ERROR_INVALID_STATE` | Core native release failed; retry with original pointer | — |
 | `0x84040100` | `ERROR_ACCESS_DENIED` | Core native release failed; retry with original pointer | — |
 
@@ -292,23 +286,17 @@ Release a single captured primary display and its strings. On success all associ
 ### crydp_display_get_edid
 
 ```c
-CATALYST_RESULT crydp_display_get_edid(
-    CATMMLIB_POINTER display,
-    CATALYST_NUINT display_size,
-    CATMMLIB_POINTERW output,
-    CATALYST_NUINT capacity,
-    CATALYST_NUINT* required
-);
+CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT display_size, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required);
 ```
 
 Retrieve raw native EDID bytes for a native display reference. To query the extent, pass null output and zero capacity. To copy, supply a writable buffer of at least the queried extent; the native data can change between calls. Insufficient capacity reports the required extent without modifying the buffer. Other failures leave the buffer unchanged and set the required extent to zero. CRYDPLIB does not own the supplied reference or buffer.
 
 **Parameters:**
 
-`display` — Readable native reference: address of a Windows HMONITOR value, address of a Darwin CGDirectDisplayID value, or terminated UTF-8 Linux DRM connector directory path (not the EDID file itself).
-`display_size` — Readable byte extent of the reference, including the terminator for a path.
-`output` — Writable byte buffer, or null for a size query.
-`capacity` — Writable extent in bytes; zero for a size query.
+`display` — Readable native reference: address of a Windows HMONITOR value, address of a Darwin CGDirectDisplayID value, or terminated UTF-8 Linux DRM connector directory path (not the EDID file itself).  
+`display_size` — Readable byte extent of the reference, including the terminator for a path.  
+`output` — Writable byte buffer, or null for a size query.  
+`capacity` — Writable extent in bytes; zero for a size query.  
 `required` — Writable output slot, not overlapping either buffer, receiving the native byte count. The reference and output buffer must also not overlap.
 
 **C++ equivalent:** `catalyst::display::display_get_edid`.
@@ -451,7 +439,7 @@ Extract the first decodable monitor-name descriptor from the four descriptor slo
 
 **Parameters:**
 
-`edid` — At least 128 readable bytes of a base block.
+`edid` — At least 128 readable bytes of a base block.  
 `output` — At least 14 writable ASCII code units including termination, not overlapping the EDID.
 
 **C++ equivalent:** `catalyst::display::edid_get_descriptor`.
@@ -468,7 +456,7 @@ Extract the three EISA letters from bytes 8 and 9 of the base block. Each five-b
 
 **Parameters:**
 
-`edid` — At least 128 readable bytes of a base block.
+`edid` — At least 128 readable bytes of a base block.  
 `output` — At least four writable ASCII code units including termination, not overlapping the EDID.
 
 **C++ equivalent:** `catalyst::display::edid_get_manufacturer`.

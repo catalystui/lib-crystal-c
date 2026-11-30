@@ -2,7 +2,7 @@
 
 **The caller is responsible for the validity of the invocation. The function is responsible for the outcome of the operation.**
 
-These principles apply to public C functions, C++ wrappers, and internal helpers alike. Crystal uses Core's representations and follows the [Foundational Definitions Specification (FDEFSPEC)](https://catalystui.org/specifications/languages/fdefspec/) and [Foundational Relationships Specification (FRELSPEC)](https://catalystui.org/specifications/languages/frelspec/).
+These principles apply to public C functions, C++ wrappers, and internal helpers alike. Crystal uses Core's representations and follows the [Foundational Definitions Specification (FDEFSPEC)](https://catalystui.org/specifications/languages/fdefspec/) and [Foundational Relations Specification (FRELSPEC)](https://catalystui.org/specifications/languages/frelspec/).
 
 ## Contents
 
@@ -14,7 +14,7 @@ These principles apply to public C functions, C++ wrappers, and internal helpers
 
 ## Architecture
 
-Crystal implements Layer 2: Window of the CatalystUI model. Core supplies foundational representations and operations that do not depend on windowing; Crystal supplies native display and windowing contracts. Rendering and higher-level UI belong to other layers. A display snapshot describes properties reported at capture time rather than a live window or a persistent hardware identity.
+Crystal implements Layer 2: Window of the CatalystUI model. Core supplies foundational representations and operations that do not depend on windowing; Aether owns shared native system utilities; Crystal supplies native display and windowing contracts. Rendering and higher-level UI belong to other layers. A display snapshot describes properties reported at capture time rather than a live window or a persistent hardware identity.
 
 Public interfaces use the C ABI. The C++ aliases preserve the C types and inline wrappers forward to the same operations; they do not change ownership, synchronization, or failure guarantees. Native APIs and operating-system-specific types remain in the platform implementation, except where a native interoperability operation explicitly requires a native reference.
 

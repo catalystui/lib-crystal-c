@@ -1,4 +1,5 @@
 #include "crydplib.internal.hpp"
+#include "cattelib.h"
 
 #import <AppKit/AppKit.h>
 #include <CoreGraphics/CoreGraphics.h>
@@ -13,17 +14,17 @@ using namespace catalyst;
 static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGDirectDisplayID id) {
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(id);
     if (!mode) {
-        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x01, 0);
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x17, 0x01, 0);
     }
     size_t width = CGDisplayModeGetPixelWidth(mode);
     size_t height = CGDisplayModeGetPixelHeight(mode);
     DOUBLE refresh = (DOUBLE) CGDisplayModeGetRefreshRate(mode);
     CGDisplayModeRelease(mode);
     if (!width || !height || width > CATALYST_UINT_MAX || height > CATALYST_UINT_MAX) {
-        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x02, 0);
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x17, 0x02, 0);
     }
     if (!CGDisplayIsActive(id)) {
-        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x03, 0);
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x17, 0x03, 0);
     }
 
     CRYDPLIB_DISPLAY display;
@@ -80,21 +81,19 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     ASCII_CODE_UNIT edid_name[14], manufacturer[4];
     RESULT names = crydp_edid_names(&id, sizeof(id), edid_name, manufacturer);
     if (status_code_is_error(names.status) || status_code_is_fatal(names.status)) {
-        return RESULT(names.status, 0x13, 0x04, names.detail);
+        return RESULT(names.status, 0x17, 0x04, names.detail);
     }
     UTF8 name = edid_name;
     NUINT length = 0;
     if (edid_name[0]) {
-        while (edid_name[length]) {
-            ++length;
-        }
+        length = catte_ascii_length(edid_name);
     } else if ([screen respondsToSelector:@selector(localizedName)]) {
         NSString* label = [screen valueForKey:@"localizedName"];
         const char* utf8 = [label UTF8String];
         if (utf8) {
             NSUInteger size = [label lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
             if (size > CATALYST_NUINT_MAX) {
-                return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x05, 0);
+                return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x17, 0x05, 0);
             }
             name = (UTF8) utf8;
             length = (NUINT) size;
@@ -102,12 +101,12 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     }
     RESULT appended = crydp_capture_append(capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!status_code_is_success(appended.status)) {
-        return RESULT(appended.status, 0x13, 0x06, appended.detail);
+        return RESULT(appended.status, 0x17, 0x06, appended.detail);
     }
     if (!length || !manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor) {
-        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x07, 0);
+        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x17, 0x07, 0);
     }
-    return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x08, 0);
+    return RESULT(STATUS_CODE_SUCCESS, 0x17, 0x08, 0);
 }
 
 RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
@@ -141,10 +140,10 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
             }
             result = crydp_darwin_display(capture, screen, id);
             if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
-                return result;
+                return RESULT(result.status, 0x13, 0x10, result.detail);
             }
             if (status_code_is_warning(result.status)) {
-                outcome = result;
+                outcome = RESULT(result.status, 0x13, 0x11, result.detail);
             }
             if (primary) {
                 break;
@@ -153,7 +152,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
         if (!capture->count) {
             return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0F, 0);
         }
-        return outcome;
+        return RESULT(outcome.status, 0x13, outcome.operation, outcome.detail);
     }
 }
 

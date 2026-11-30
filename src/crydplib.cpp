@@ -7,8 +7,7 @@ struct CRYDP_NAMES {
     NUINT manufacturer;
 };
 
-/* Private contexts: allocation 0x10, append 0x11, EDID 0x12,
- * native capture 0x13. Public contexts 0x01 through 0x04. */
+/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, platform display helpers 0x16–0x18, Win32 callback 0x19. Public contexts 0x01 through 0x05. */
 
 RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
     if (!capacity) {
@@ -131,7 +130,7 @@ RESULT crydp_edid_names(POINTER native, NUINT native_size, ASCIIW descriptor, AS
 
 /* The native capture publishes nothing on error. An unsuccessful cleanup
  * cannot transfer a partially constructed snapshot to the caller. */
-static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL primary, CONTEXT_CODE context) {
+static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL primary) {
     *displays = 0;
     *count = 0;
     CRYDP_CAPTURE capture = { 0, 0, 0, 0 };
@@ -140,18 +139,18 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
         if (capture.memory) {
             RESULT released = catmm_free(capture.memory);
             if (!status_code_is_success(released.status)) {
-                return RESULT(STATUS_CODE_FATAL, context, 0x01, 0);
+                return RESULT(STATUS_CODE_FATAL, 0x14, 0x01, 0);
             }
         }
         if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
-            return RESULT(result.status, context, 0x02, result.detail);
+            return RESULT(result.status, 0x14, 0x02, result.detail);
         }
-        return RESULT(STATUS_CODE_SUCCESS_NOOP, context, 0x03, 0);
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x14, 0x03, 0);
     }
     crydp_capture_finish(&capture);
     *displays = (const CRYDPLIB_DISPLAY*) capture.memory;
     *count = capture.count;
-    return RESULT(result.status, context, 0x04, result.detail);
+    return RESULT(result.status, 0x14, 0x04, result.detail);
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -159,20 +158,46 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
  * ------------------------------------------------------------------------------------------------- */
 
 CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, NUINT* count) {
-    return crydp_get(displays, count, FALSE, 0x01);
+    RESULT result = crydp_get(displays, count, FALSE);
+    if (result.operation == 0x01) {
+        return RESULT(result.status, 0x01, 0x01, result.detail);
+    }
+    if (result.operation == 0x02) {
+        return RESULT(result.status, 0x01, 0x02, result.detail);
+    }
+    if (result.operation == 0x03) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x01, 0x03, 0);
+    }
+    return RESULT(result.status, 0x01, 0x04, result.detail);
 }
 
 CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display) {
     NUINT count = 0;
-    return crydp_get(display, &count, TRUE, 0x03);
+    RESULT result = crydp_get(display, &count, TRUE);
+    if (result.operation == 0x01) {
+        return RESULT(result.status, 0x03, 0x01, result.detail);
+    }
+    if (result.operation == 0x02) {
+        return RESULT(result.status, 0x03, 0x02, result.detail);
+    }
+    if (result.operation == 0x03) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x03, 0x03, 0);
+    }
+    return RESULT(result.status, 0x03, 0x04, result.detail);
 }
 
 CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays) {
+    if (!displays) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x02, 0x02, 0);
+    }
     RESULT result = catmm_free((POINTERW) displays);
     return RESULT(result.status, 0x02, 0x01, result.detail);
 }
 
 CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display) {
+    if (!display) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x04, 0x02, 0);
+    }
     RESULT result = catmm_free((POINTERW) display);
     return RESULT(result.status, 0x04, 0x01, result.detail);
 }

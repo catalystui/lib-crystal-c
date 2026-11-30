@@ -151,12 +151,12 @@ static DOUBLE crydp_x11_scale(Display* connection) {
 static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
     XRRCrtcInfo* crtc = XRRGetCrtcInfo(connection, resources, output->crtc);
     if (!crtc) {
-        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x01, 0);
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x18, 0x01, 0);
     }
     const XRRModeInfo* mode = crydp_x11_mode(resources, crtc->mode);
     if (!mode || !mode->width || !mode->height) {
         XRRFreeCrtcInfo(crtc);
-        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x02, 0);
+        return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x18, 0x02, 0);
     }
     CRYDPLIB_DISPLAY display;
     catmm_fill(&display, 0, sizeof(display));
@@ -189,13 +189,13 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRR
     XRRFreeCrtcInfo(crtc);
 
     if (output->nameLen < 0 || (unsigned long) output->nameLen > CATALYST_NUINT_MAX) {
-        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x03, 0);
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x18, 0x03, 0);
     }
     /* RandR connector names are byte strings. Reject non-ASCII names rather
      * than publishing arbitrary native bytes as UTF-8. */
     for (int i = 0; i < output->nameLen; ++i) {
         if ((unsigned char) output->name[i] < 0x20 || (unsigned char) output->name[i] > 0x7E) {
-            return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x13, 0x04, 0);
+            return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x18, 0x04, 0);
         }
     }
     ASCII_CODE_UNIT descriptor[14] = { 0 }, manufacturer[4] = { 0 };
@@ -218,19 +218,16 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRR
     NUINT length = (NUINT) output->nameLen;
     if (descriptor[0]) {
         name = descriptor;
-        length = 0;
-        while (descriptor[length]) {
-            ++length;
-        }
+        length = catte_ascii_length(descriptor);
     }
     RESULT appended = crydp_capture_append(capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!status_code_is_success(appended.status)) {
-        return RESULT(appended.status, 0x13, 0x05, appended.detail);
+        return RESULT(appended.status, 0x18, 0x05, appended.detail);
     }
     if (!manufacturer[0] || !display.refresh_rate || !display.orientation || !display.ppi || !display.scaling_factor) {
-        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x06, 0);
+        return RESULT(STATUS_CODE_WARNING_PARTIAL, 0x18, 0x06, 0);
     }
-    return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x12, 0);
+    return RESULT(STATUS_CODE_SUCCESS, 0x18, 0x12, 0);
 }
 
 RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) {
@@ -304,7 +301,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
                     if (output->connection == RR_Connected && output->crtc != None) {
                         RESULT captured = crydp_x11_display(capture, connection, resources, id, output, origin_x, origin_y, scale);
                         if (!status_code_is_success(captured.status)) {
-                            result = captured;
+                            result = RESULT(captured.status, 0x13, 0x14, captured.detail);
                         }
                     }
                     XRRFreeOutputInfo(output);
@@ -312,12 +309,14 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
                         break;
                     }
                 }
+            } else {
+                result = RESULT(result.status, 0x13, 0x15, result.detail);
             }
         }
     }
     XRRFreeScreenResources(resources);
     XCloseDisplay(connection);
-    return result;
+    return RESULT(result.status, 0x13, result.operation, result.detail);
 }
 
 #else

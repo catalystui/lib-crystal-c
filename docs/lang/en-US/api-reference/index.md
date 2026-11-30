@@ -1,6 +1,8 @@
 # API Reference
 
-Reference documentation for the public APIs of CatalystUI Crystal.
+Reference documentation for the implemented public APIs of CatalystUI Crystal.
+
+CRYWNLIB currently contains draft windowing declarations only; it has no built library or implemented operations.
 
 | Module | Description |
 | --- | --- |

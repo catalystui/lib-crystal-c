@@ -59,19 +59,6 @@ typedef struct CRYDPLIB_DISPLAY {
  * C API :: DISPLAY OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/* CRYDPLIB owns captured snapshots and their strings. Callers borrow
- * read-only storage until the corresponding free operation succeeds.
- * Keep snapshots live through use and serialize release against all access.
- * Release only the original pointer returned by the matching get operation;
- * do not release individual elements of a captured display collection.
- * A partial warning publishes a valid snapshot: unavailable numeric properties
- * are zero, unavailable orientation is UNKNOWN, and unavailable names are
- * empty (descriptor) or null (manufacturer). If no primary is designated,
- * all-display capture uses the native desktop origin and reports a partial warning.
- * Native Wayland capture is not implemented. Darwin capture requires the main thread. X11 callers must serialize Xlib
- * use unless Xlib threading was initialized before any Xlib operation.
- */
-
 /** Capture all displays into distinct writable outputs; empty or failed capture outputs null and zero count. */
 CRYDPLIB_API CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, CATALYST_NUINT* count);
 
