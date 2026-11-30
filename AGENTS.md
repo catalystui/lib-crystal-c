@@ -40,7 +40,8 @@ Do not change this structure or Sections 1–6 without explicit owner approval. 
 
 ### Language and ABI
 
-- Public headers target C90; implementations and wrappers target C++98. Use newer standards only through existing guards or approved native platform requirements. Preserve include guards, `extern "C"`, exports, const/read-write distinctions, ownership, lifetimes, alignment, and buffer contracts.
+- Public headers target C90; implementations and wrappers target C++98. Use newer standards only through language-standard guards or approved native platform requirements. Preserve include guards, `extern "C"`, exports, const/read-write distinctions, ownership, lifetimes, alignment, and buffer contracts.
+- Language-version-specific headers and implementations (e.g. `catalyst.c90.h` and `catalyst.c99.h`) are permitted only when they substantially simplify implementation or improve performance. Select them at compile time using the applicable language-standard guards. Preserve equivalent public contracts, representations, behavior, and ABI guarantees across supported language versions; prefer shared implementations when specialization provides no meaningful benefit.
 - Keep C++ definitions in `.hpp`; preserve Core's approved shared C/C++ representations. Arrays crossing the C ABI use actual C element types. C++ wrappers are thin inline forwards without duplicated logic.
 - Use Catalyst types and `BOOL`/`TRUE`/`FALSE` (C: `CATALYST_BOOL`/`CATALYST_TRUE`/`CATALYST_FALSE`). No native numeric substitutes, native booleans, exceptions, references, STL containers, or heap abstractions in portable Crystal without approval. Confine unavoidable native API types and operations to approved platform boundaries.
 
@@ -92,6 +93,7 @@ Do not change this structure or Sections 1–6 without explicit owner approval. 
   - `<source>.internal.hpp` — shared internal declarations.
   - `<source>.internal.<os>.hpp` — OS-specific internal declarations.
   - `<source>.<os>.<specialized>.cpp` — specialized OS implementation.
+- Language-version suffixes (e.g. `.c90.h`, `.c99.h`, `.cpp98.hpp`, `.cpp11.hpp`) are permitted for the specialization described in Section 2 (Language and ABI), including implementation files where justified. These are an exception to the implementation filename restrictions, not permission for arbitrary feature-based splitting.
 - All Darwin/macOS-specific implementation functionality belongs in Objective-C++ `.mm` files instead of `.cpp` (e.g. `<source>.darwin.mm` or `<source>.darwin.<specialized>.mm`). Obtain explicit owner approval before introducing any other custom source filename.
 
 ## 6. Code Formatting
