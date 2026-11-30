@@ -49,6 +49,23 @@ elseif(TARGET_PLATFORM_DARWIN)
     set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.darwin.mm)
 elseif(TARGET_PLATFORM_LINUX)
     set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.linux.cpp)
+    # Reuse parent-provided Aether targets or resolve a pinned source revision.
+    set(CATALYST_AETHER_REVISION "b9b771b69d5406bd9269dd49a84c2fcccf9a1510" CACHE STRING "Aether source revision")
+    if(NOT TARGET Catalyst::athid_static AND NOT TARGET Catalyst::athid_shared)
+        include(FetchContent)
+        FetchContent_Declare(
+            catalyst-aether
+            GIT_REPOSITORY https://github.com/catalystui/lib-aether-c.git
+            GIT_TAG "${CATALYST_AETHER_REVISION}"
+            GIT_SUBMODULES cmake
+        )
+        FetchContent_MakeAvailable(catalyst-aether)
+    endif()
+    foreach(DEPENDENCY Catalyst::athid_static Catalyst::athid_shared)
+        if(NOT TARGET ${DEPENDENCY})
+            message(FATAL_ERROR "Crystal requires the target ${DEPENDENCY}.")
+        endif()
+    endforeach()
     find_package(X11 QUIET)
 endif()
 
@@ -74,6 +91,7 @@ foreach(KIND shared static)
     elseif(TARGET_PLATFORM_DARWIN)
         target_link_libraries(${TARGET_NAME} PRIVATE "-framework AppKit" "-framework CoreGraphics" "-framework CoreFoundation" "-framework IOKit")
     elseif(TARGET_PLATFORM_LINUX)
+        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::athid_${KIND})
         if(TARGET X11::X11 AND TARGET X11::Xrandr)
             target_compile_definitions(${TARGET_NAME} PRIVATE CRYDPLIB_HAS_X11=1)
             target_link_libraries(${TARGET_NAME} PRIVATE X11::X11 X11::Xrandr)

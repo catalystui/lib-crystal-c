@@ -25,7 +25,7 @@ Crystal is focused on windowing, not rendering or higher-level UI components. It
 ## Development Status
 
 > [!NOTE]
-> This implementation is in its earliest stage of development. The shared build environment is in place, but public APIs, library implementations, and runtime support have not yet been added.
+> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; window creation and native Wayland display discovery are not yet implemented. API and ABI stability are not guaranteed.
 
 ## Getting Started
 
@@ -51,7 +51,7 @@ The shared presets define target-specific compiler and platform configurations. 
 cmake --preset aclang17-darwin24.6-arm64
 ```
 
-There are currently no library targets to compile. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
+CRYDPLIB provides display snapshots and EDID operations. Linux builds additionally consume Aether's ATHIDLIB for display-server identification. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
 
 ## AI-Assisted Development
 

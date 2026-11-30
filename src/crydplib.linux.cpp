@@ -3,6 +3,7 @@
 #endif
 #include "crydplib.internal.hpp"
 #include "cattelib.h"
+#include "athidlib.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -17,20 +18,6 @@
 using namespace catalyst;
 
 #if CRYDPLIB_HAS_X11
-
-extern "C" char** environ;
-
-static BOOL crydp_wayland_session() {
-    const ASCII prefix = (ASCII) "WAYLAND_DISPLAY=";
-    const NUINT length = catte_ascii_length(prefix);
-    for (char** entry = environ; entry && *entry; ++entry) {
-        ASCII value = (ASCII) *entry;
-        if (catte_ascii_length(value) > length && catmm_compare(value, prefix, length) == 0) {
-            return TRUE;
-        }
-    }
-    return FALSE;
-}
 
 static const XRRModeInfo* crydp_x11_mode(const XRRScreenResources* resources, RRMode id) {
     for (int i = 0; i < resources->nmode; ++i) {
@@ -230,12 +217,17 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRR
     return RESULT(STATUS_CODE_SUCCESS, 0x18, 0x12, 0);
 }
 
+#endif
+
 RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) {
-    /* XWayland outputs need not describe the physical desktop. Native
-     * Wayland enumeration is a separate, not-yet-implemented backend. */
-    if (crydp_wayland_session()) {
-        return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x07, 0);
+    switch (athid_system_get_display_server()) {
+        case ATHIDLIB_DISPLAY_SERVER_X11: break;
+        case ATHIDLIB_DISPLAY_SERVER_WAYLAND: return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x07, 0);
+        case ATHIDLIB_DISPLAY_SERVER_HEADLESS: return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x13, 0x16, 0);
+        case ATHIDLIB_DISPLAY_SERVER_UNKNOWN: return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x13, 0x17, 0);
+        default: return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, 0x13, 0x18, 0);
     }
+#if CRYDPLIB_HAS_X11
     Display* connection = XOpenDisplay(0);
     if (!connection) {
         return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x13, 0x08, 0);
@@ -317,15 +309,12 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
     XRRFreeScreenResources(resources);
     XCloseDisplay(connection);
     return RESULT(result.status, 0x13, result.operation, result.detail);
-}
-
 #else
-
-RESULT crydp_capture_native(CRYDP_CAPTURE*, CATALYST_BOOL) {
+    (void) capture;
+    (void) primary_only;
     return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x01, 0);
-}
-
 #endif
+}
 
 /* -------------------------------------------------------------------------------------------------
  * C API :: NATIVE EDID OPERATIONS

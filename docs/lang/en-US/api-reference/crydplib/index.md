@@ -9,7 +9,7 @@ Provides owned display snapshots, native EDID retrieval, and EDID descriptor and
 **C++ Header:** `crydplib.hpp`  
 **Namespace:** `catalyst::display`  
 **Library:** `crydp`  
-**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core)
+**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); ATHIDLIB (CatalystUI Aether, Linux only)
 
 ## Usage Notes
 
@@ -24,8 +24,10 @@ A partial warning returns a usable snapshot: unavailable numeric properties are 
 | Windows | Win32 monitor enumeration and current display settings. Scale via Shcore when available; raw DPI only for per-monitor-aware processes. | HMONITOR, SetupAPI and monitor registry data. |
 | macOS | AppKit and CoreGraphics, on the main thread. Physical size estimates independent of EDID; suspected 72 DPI fallback dimensions are rejected. | CGDirectDisplayID, matching IOKit display records by vendor, model and available serial. |
 | Linux / X11 | XRandR 1.3+, when enabled at build time; A positive, finite ASCII decimal Xft DPI resource (optionally scientific notation) / 96 provides the scaling estimate when available; malformed or out-of-range resources leave scaling unavailable. | Raw EDID operation reads a DRM connector's `edid` attribute; snapshots use the RandR output's EDID property. |
-| Linux / Wayland | Not implemented; a nonempty `WAYLAND_DISPLAY` environment variable prevents XWayland snapshot capture. | DRM connector path, independently of the windowing session. |
+| Linux / Wayland | Not implemented; ATHIDLIB identifies Wayland even when an XWayland endpoint is also advertised. | DRM connector path, independently of the windowing session. |
 | Other targets | Not implemented. | Not implemented. |
+
+On Linux, `athid_system_get_display_server()` determines the capture backend without verifying connectivity. A headless or unidentified session reports `ERROR_NOT_FOUND`; other unsupported servers report `ERROR_SYSTEM_NOT_SUPPORTED`. A recognized X11 session without a compiled X11 backend, or a Wayland session, reports `ERROR_NOT_IMPLEMENTED`.
 
 The native EDID operation does not synthesize bytes or validate an entire EDID. In particular, some Apple Silicon built-in panels lack a matching IOKit record; ambiguous display identity also prevents retrieval. Snapshot capture can still succeed with partial information. The standalone EDID field operations only require a readable 128-byte base block and can be used without a windowing environment.
 

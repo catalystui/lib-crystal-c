@@ -62,11 +62,11 @@ cmake --preset aclang17-darwin24.6-arm64
 cmake --build --preset aclang17-darwin24.6-arm64-release
 ```
 
-Already cloned? Run `git submodule update --init --recursive` to initialize the shared build infrastructure. CMake retrieves the pinned Core revision automatically when no Core targets have been provided by the parent project. Presets depend on the installed toolchain and do not guarantee runtime support.
+Already cloned? Run `git submodule update --init --recursive` to initialize the shared build infrastructure. CMake retrieves pinned Core and, on Linux, Aether revisions automatically when their targets have not been provided by the parent project. Presets depend on the installed toolchain and do not guarantee runtime support.
 
 The [compile workflow](https://github.com/catalystui/lib-crystal-c/actions/workflows/compile.yml) provides the repository's configured build checks.
 
-### Core dependency
+### Catalyst dependencies
 
 Crystal uses the same Core dependency conventions as Aether: parent-provided targets take precedence, otherwise CMake retrieves the pinned revision using `FetchContent`. To develop against an existing Core checkout, initialize its `cmake` submodule and configure Crystal with:
 
@@ -80,7 +80,7 @@ Alternatively, select an installed Core package for a compatible target, configu
 cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
 ```
 
-The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries. It does not depend on Aether, GLFW, or SDL.
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. Crystal does not depend on GLFW or SDL.
 
 ### Consuming Crystal
 
@@ -94,7 +94,7 @@ When Crystal is added as a source dependency, these targets propagate the public
 target_link_libraries(my_application PRIVATE Catalyst::crydp_static)
 ```
 
-On Linux, the display snapshot backend requires the X11 and XRandR development libraries at configuration time and an accessible X11 session at runtime. Without those libraries the snapshot backend reports that it is not implemented; raw DRM EDID retrieval remains available independently. macOS uses AppKit, CoreGraphics, CoreFoundation, and IOKit; Windows uses native monitor and device APIs.
+On Linux, ATHIDLIB selects the display server at runtime. X11 capture requires X11 and XRandR development libraries at configuration time and an accessible X11 connection at runtime. Wayland and X11 without the build-time backend report not implemented; headless or unidentified sessions report not found, and unsupported servers report system not supported. Raw DRM EDID retrieval remains available independently. macOS uses AppKit, CoreGraphics, CoreFoundation, and IOKit; Windows uses native monitor and device APIs.
 
 ### Verification
 
