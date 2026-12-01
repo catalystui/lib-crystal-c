@@ -24,7 +24,8 @@ struct CRYDP_WIN_CAPTURE {
     CRYDP_GET_SCALE scale;
     CRYDP_GET_DPI dpi;
     CATALYST_BOOL raw_dpi;
-    RESULT result;
+    STATUS_CODE status;
+    DETAIL_CODE detail;
 };
 
 static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, const MONITORINFOEXW* info) {
@@ -83,9 +84,11 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
     catmm_fill(&device, 0, sizeof(device));
     device.cb = sizeof(device);
     const WCHAR* native_name = info->szDevice;
+    NUINT native_capacity = sizeof(info->szDevice) / sizeof(WCHAR);
     for (DWORD i = 0; EnumDisplayDevicesW(info->szDevice, i, &device, 0); ++i) {
         if ((device.StateFlags & DISPLAY_DEVICE_ACTIVE) && device.DeviceString[0]) {
             native_name = device.DeviceString;
+            native_capacity = sizeof(device.DeviceString) / sizeof(WCHAR);
             break;
         }
         catmm_fill(&device, 0, sizeof(device));
@@ -97,11 +100,29 @@ static RESULT crydp_win_display(CRYDP_WIN_CAPTURE* state, HMONITOR monitor, cons
         length = catte_ascii_length(edid_name);
         catmm_copy(name, edid_name, length + 1);
     } else {
-        int converted = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, native_name, -1, (char*) name, (int) sizeof(name), 0, 0);
-        if (!converted) {
+        UTF16LE_CODE_UNIT units[sizeof(device.DeviceString) / sizeof(WCHAR)];
+        NUINT i = 0;
+        for (; i < native_capacity; ++i) {
+#if CATALYST_SUPPORTS_16BIT
+            units[i].value = (USHORT) native_name[i];
+#else
+            units[i].lsb = (BYTE) native_name[i];
+            units[i].msb = (BYTE) (native_name[i] >> 8);
+#endif
+            if (!native_name[i]) {
+                break;
+            }
+        }
+        if (i == native_capacity) {
             return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x16, 0x04, 0);
         }
-        length = (NUINT) (converted - 1);
+        RESULT converted = catte_utf16le_to_utf8(units, name, sizeof(name));
+        if (!status_code_is_success(converted.status)) {
+            return RESULT(converted.status, 0x16, 0x08, converted.detail);
+        }
+        while (name[length]) {
+            ++length;
+        }
     }
     RESULT appended = crydp_capture_append(state->capture, &display, name, length, manufacturer[0] ? (UTF8) manufacturer : 0);
     if (!status_code_is_success(appended.status)) {
@@ -119,7 +140,8 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
     catmm_fill(&info, 0, sizeof(info));
     info.cbSize = sizeof(info);
     if (!GetMonitorInfoW(monitor, (MONITORINFO*) &info)) {
-        state->result = RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x19, 0x01, 0);
+        state->status = STATUS_CODE_ERROR_IO_ERROR;
+        state->detail = 0;
         return 0;
     }
     if (state->primary && !(info.dwFlags & MONITORINFOF_PRIMARY)) {
@@ -127,7 +149,8 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
     }
     if (state->measuring) {
         if (state->count == CATALYST_NUINT_MAX) {
-            state->result = RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x19, 0x02, 0);
+            state->status = STATUS_CODE_ERROR_BUFFER_OVERFLOW;
+            state->detail = 0;
             return 0;
         }
         ++state->count;
@@ -135,11 +158,13 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
     }
     RESULT result = crydp_win_display(state, monitor, &info);
     if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
-        state->result = RESULT(result.status, 0x19, 0x03, result.detail);
+        state->status = result.status;
+        state->detail = result.detail;
         return 0;
     }
     if (status_code_is_warning(result.status)) {
-        state->result = RESULT(result.status, 0x19, 0x04, result.detail);
+        state->status = result.status;
+        state->detail = result.detail;
     }
     return 1;
 }
@@ -153,10 +178,11 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
     state.scale = 0;
     state.dpi = 0;
     state.raw_dpi = CATALYST_FALSE;
-    state.result = RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0A, 0);
+    state.status = STATUS_CODE_SUCCESS;
+    state.detail = 0;
     if (!EnumDisplayMonitors(0, 0, crydp_win_monitor, (LPARAM) &state)) {
-        if (!status_code_is_success(state.result.status)) {
-            return RESULT(state.result.status, 0x13, 0x11, state.result.detail);
+        if (!status_code_is_success(state.status)) {
+            return RESULT(state.status, 0x13, 0x11, state.detail);
         }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0B, 0);
     }
@@ -183,21 +209,27 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
     state.measuring = CATALYST_FALSE;
     ::BOOL enumerated = EnumDisplayMonitors(0, 0, crydp_win_monitor, (LPARAM) &state);
     if (shcore && !FreeLibrary(shcore)) {
-        if (status_code_is_fatal(state.result.status)) {
-            return RESULT(state.result.status, 0x13, 0x12, state.result.detail);
+        if (status_code_is_fatal(state.status)) {
+            return RESULT(state.status, 0x13, 0x12, state.detail ? state.detail : (DETAIL_CODE) STATUS_CODE_ERROR_IO_ERROR);
+        }
+        if (status_code_is_error(state.status)) {
+            return RESULT(state.status, 0x13, 0x15, STATUS_CODE_ERROR_IO_ERROR);
+        }
+        if (!enumerated) {
+            return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x16, STATUS_CODE_ERROR_IO_ERROR);
         }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0E, 0);
     }
     if (!enumerated) {
-        if (status_code_is_error(state.result.status) || status_code_is_fatal(state.result.status)) {
-            return RESULT(state.result.status, 0x13, 0x13, state.result.detail);
+        if (status_code_is_error(state.status) || status_code_is_fatal(state.status)) {
+            return RESULT(state.status, 0x13, 0x13, state.detail);
         }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0F, 0);
     }
     if (capture->count != state.count) {
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x10, 0);
     }
-    return RESULT(state.result.status, 0x13, 0x14, state.result.detail);
+    return RESULT(state.status, 0x13, 0x14, state.detail);
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -287,7 +319,9 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         } else {
             LSTATUS error = RegQueryValueExW(key, L"EDID", 0, &type, (PBYTE) bytes, &size);
             LSTATUS closed = RegCloseKey(key);
-            if (error != ERROR_SUCCESS) {
+            if (error != ERROR_SUCCESS && closed != ERROR_SUCCESS) {
+                result = RESULT(crydp_win_error((DWORD) error), 0x05, 0x3E, crydp_win_error((DWORD) closed));
+            } else if (error != ERROR_SUCCESS) {
                 result = RESULT(crydp_win_error((DWORD) error), 0x05, 0x3A, 0);
             } else if (closed != ERROR_SUCCESS) {
                 result = RESULT(crydp_win_error((DWORD) closed), 0x05, 0x3B, 0);
@@ -296,11 +330,28 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
             }
         }
     }
-    if (!SetupDiDestroyDeviceInfoList(list) && result.status == STATUS_CODE_SUCCESS) {
-        return RESULT(crydp_win_error(GetLastError()), 0x05, 0x3D, 0);
+    if (!SetupDiDestroyDeviceInfoList(list)) {
+        STATUS_CODE cleanup = crydp_win_error(GetLastError());
+        if (result.operation == 0x3E) {
+            return RESULT(result.status, 0x05, 0x40, cleanup);
+        }
+        if (!status_code_is_success(result.status)) {
+            return RESULT(result.status, 0x05, 0x3F, cleanup);
+        }
+        return RESULT(cleanup, 0x05, 0x3D, 0);
     }
-    if (result.status != STATUS_CODE_SUCCESS) {
-        return result;
+    switch (result.operation) {
+        case 0x37: return RESULT(result.status, 0x05, 0x37, result.detail);
+        case 0x38: return RESULT(result.status, 0x05, 0x38, result.detail);
+        case 0x39: return RESULT(result.status, 0x05, 0x39, result.detail);
+        case 0x3A: return RESULT(result.status, 0x05, 0x3A, result.detail);
+        case 0x3B: return RESULT(result.status, 0x05, 0x3B, result.detail);
+        case 0x3C: return RESULT(result.status, 0x05, 0x3C, result.detail);
+        case 0x3E: return RESULT(result.status, 0x05, 0x3E, result.detail);
     }
-    return crydp_copy_edid(bytes, (NUINT) size, output, capacity, required);
+    RESULT copied = crydp_copy_edid(bytes, (NUINT) size, output, capacity, required);
+    if (copied.status == STATUS_CODE_ERROR_NOT_FOUND) return RESULT(copied.status, 0x05, 0x01, copied.detail);
+    if (copied.status == STATUS_CODE_ERROR_BUFFER_OVERFLOW) return RESULT(copied.status, 0x05, 0x03, copied.detail);
+    if (!output) return RESULT(copied.status, 0x05, 0x02, copied.detail);
+    return RESULT(copied.status, 0x05, 0x04, copied.detail);
 }

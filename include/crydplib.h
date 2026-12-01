@@ -62,13 +62,13 @@ typedef struct CRYDPLIB_DISPLAY {
 /** Capture all displays into distinct writable outputs; empty or failed capture outputs null and zero count. */
 CRYDPLIB_API CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, CATALYST_NUINT* count);
 
-/** Release a captured collection; null requires no release. On failure retain the pointer for cleanup retry only. */
+/** Release a captured collection; null requires no release and failure retains the pointer for cleanup retry only. */
 CRYDPLIB_API CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays);
 
 /** Capture the primary display into a writable output; absence or failure outputs null. */
 CRYDPLIB_API CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display);
 
-/** Release a captured primary snapshot; null requires no release. On failure retain the pointer for cleanup retry only. */
+/** Release a captured primary snapshot; null requires no release and failure retains the pointer for cleanup retry only. */
 CRYDPLIB_API CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display);
 
 /* -------------------------------------------------------------------------------------------------

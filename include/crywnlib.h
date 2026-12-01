@@ -77,7 +77,7 @@ typedef struct CRYWNLIB_WINDOW_OPTIONS {
  * C API :: WINDOW EVENTS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Events owned by a window. Interacted is reserved until its payload is defined. */
+/** Events owned by a window, with interacted reserved until its payload is defined. */
 typedef struct CRYWNLIB_WINDOW_EVENTS {
     CATTRLIB_EVENT errored;
     CATTRLIB_EVENT created;
@@ -104,25 +104,13 @@ typedef struct CRYWNLIB_WINDOW_ERROR_ARGS {
     CATALYST_RESULT result;
 } CRYWNLIB_WINDOW_ERROR_ARGS;
 
-/** Arguments passed to closing subscribers. Subscribers may set cancel to true, but never clear it. */
+/** Arguments passed to closing subscribers, who may set cancel to true but never clear it. */
 typedef struct CRYWNLIB_WINDOW_CLOSING_ARGS {
     CRYWNLIB_WINDOW* window;
     CATALYST_BOOL cancel;
 } CRYWNLIB_WINDOW_CLOSING_ARGS;
 
-/* Event arguments are borrowed for the duration of invocation. Ordinary
- * events receive the window pointer; errored and closing receive the
- * corresponding argument record. Disposing precedes native teardown;
- * closed follows teardown. The logical window remains live until free.
- * All subscribers return normally; do not destroy the window during
- * invocation. Keep the dispatcher, associated thread and subscriber
- * contexts live throughout their use.
- *
- * Native operations respect the owning thread's affinity, including the
- * main-thread requirement on Darwin. Serialize access and release against
- * other users. Unless stated otherwise, native operations require a
- * created window; output arguments must be writable and distinct.
- */
+/* See the draft window contracts in the API Reference for shared lifecycle and thread requirements. */
 
 /* -------------------------------------------------------------------------------------------------
  * C API :: LIFETIME OPERATIONS
@@ -131,10 +119,10 @@ typedef struct CRYWNLIB_WINDOW_CLOSING_ARGS {
 /** Initialize writable options with defaults; dispatcher is initially null. */
 CRYWNLIB_API void crywn_window_options_init(CRYWNLIB_WINDOW_OPTIONS* options);
 
-/** Allocate a logical window and its events, copying title and icons; requires a live dispatcher. Failure outputs null unless cleanup fails (free only). */
+/** Allocate a logical window and its events from a live dispatcher, copying title and icons; failure outputs null unless cleanup fails (free only). */
 CRYWNLIB_API CATALYST_RESULT crywn_window_init(CRYWNLIB_WINDOW** window, const CRYWNLIB_WINDOW_OPTIONS* options);
 
-/** Create the native window; raise created before processing window events. Failure permits free only. */
+/** Create the native window and raise created before processing window events; failure permits free only. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_create(CRYWNLIB_WINDOW* window);
 
 /** Release an initialized, closed or failed window after all borrowers finish; retain the pointer for cleanup retry only on failure. */
@@ -144,7 +132,7 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_free(CRYWNLIB_WINDOW* window);
  * C API :: EVENT OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Borrow events until free; change subscriptions only at quiescence. Do not independently initialize, invoke, free or replace them. */
+/** Borrow events until free and change subscriptions only at quiescence, without independently initializing, invoking, freeing or replacing them. */
 CRYWNLIB_API CRYWNLIB_WINDOW_EVENTS* crywn_window_get_events(CRYWNLIB_WINDOW* window);
 
 /* -------------------------------------------------------------------------------------------------
@@ -163,11 +151,11 @@ CRYWNLIB_API CATALYST_USHORT crywn_window_get_poll_rate(const CRYWNLIB_WINDOW* w
 /** Set the polling rate; see crywn_window_get_poll_rate. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_set_poll_rate(CRYWNLIB_WINDOW* window, CATALYST_USHORT rate);
 
-/** Borrow a window-owned display snapshot until the next retrieval or close; do not free it. Absence or failure outputs null. */
+/** Borrow a window-owned display snapshot until retrieval or close without freeing it; absence or failure outputs null. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_get_display(const CRYWNLIB_WINDOW* window, const CRYDPLIB_DISPLAY** display);
 
 /** Retrieve a borrowed terminated UTF-8 title, valid until title replacement or free. */
-CRYWNLIB_API CATALYST_RESULT crywn_window_get_title(const CRYWNLIB_WINDOW* window, CATALYST_UTF8* title);
+CRYWNLIB_API CATALYST_UTF8 crywn_window_get_title(const CRYWNLIB_WINDOW* window);
 
 /** Set the title from terminated UTF-8; retain no caller-owned title storage. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_set_title(CRYWNLIB_WINDOW* window, CATALYST_UTF8 title);
@@ -182,7 +170,7 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_get_size(const CRYWNLIB_WINDOW* window
 CRYWNLIB_API CATALYST_RESULT crywn_window_get_size_limits(const CRYWNLIB_WINDOW* window, CATALYST_UINT* min_width, CATALYST_UINT* min_height, CATALYST_UINT* max_width, CATALYST_UINT* max_height);
 
 /** Retrieve the current fullscreen mode. */
-CRYWNLIB_API CATALYST_RESULT crywn_window_get_fullscreen_mode(const CRYWNLIB_WINDOW* window, CRYWNLIB_WINDOW_FULLSCREEN_MODE* mode);
+CRYWNLIB_API CRYWNLIB_WINDOW_FULLSCREEN_MODE crywn_window_get_fullscreen_mode(const CRYWNLIB_WINDOW* window);
 
 /** Determine whether the user can resize the window. */
 CRYWNLIB_API CATALYST_BOOL crywn_window_is_resizable(const CRYWNLIB_WINDOW* window);
@@ -224,7 +212,7 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_set_size(CRYWNLIB_WINDOW* window, CATA
 /** Set minimum and maximum window dimensions. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_set_size_limits(CRYWNLIB_WINDOW* window, CATALYST_UINT min_width, CATALYST_UINT min_height, CATALYST_UINT max_width, CATALYST_UINT max_height);
 
-/** Set fullscreen mode; null display selects the current display, zero dimensions select display defaults. Keep the supplied snapshot live through the call. */
+/** Set fullscreen mode with a live snapshot (null selects the current display) and dimensions (zero selects display defaults). */
 CRYWNLIB_API CATALYST_RESULT crywn_window_set_fullscreen(CRYWNLIB_WINDOW* window, CRYWNLIB_WINDOW_FULLSCREEN_MODE mode, const CRYDPLIB_DISPLAY* display, CATALYST_UINT width, CATALYST_UINT height);
 
 /** Set icons from readable RGBA data without retaining caller storage; null icons are allowed when count is zero. */

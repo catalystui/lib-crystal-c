@@ -51,12 +51,12 @@ inline void window_options_init(WINDOW_OPTIONS* options) {
     ::crywn_window_options_init(options);
 }
 
-/** Allocate a logical window and its events, copying title and icons; requires a live dispatcher. Failure outputs null unless cleanup fails (free only). */
+/** Allocate a logical window and its events from a live dispatcher, copying title and icons; failure outputs null unless cleanup fails (free only). */
 inline RESULT window_init(WINDOW** window, const WINDOW_OPTIONS* options) {
     return ::crywn_window_init(window, options);
 }
 
-/** Create the native window; raise created before processing window events. Failure permits free only. */
+/** Create the native window and raise created before processing window events; failure permits free only. */
 inline RESULT window_create(WINDOW* window) {
     return ::crywn_window_create(window);
 }
@@ -70,7 +70,7 @@ inline RESULT window_free(WINDOW* window) {
  * C++ API :: EVENT OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Borrow events until free; change subscriptions only at quiescence. Do not independently initialize, invoke, free or replace them. */
+/** Borrow events until free and change subscriptions only at quiescence, without independently initializing, invoking, freeing or replacing them. */
 inline WINDOW_EVENTS* window_get_events(WINDOW* window) {
     return ::crywn_window_get_events(window);
 }
@@ -99,14 +99,14 @@ inline RESULT window_set_poll_rate(WINDOW* window, USHORT rate) {
     return ::crywn_window_set_poll_rate(window, rate);
 }
 
-/** Borrow a window-owned display snapshot until the next retrieval or close; do not free it. Absence or failure outputs null. */
+/** Borrow a window-owned display snapshot until retrieval or close without freeing it; absence or failure outputs null. */
 inline RESULT window_get_display(const WINDOW* window, const display::DISPLAY** display) {
     return ::crywn_window_get_display(window, display);
 }
 
 /** Retrieve a borrowed terminated UTF-8 title, valid until title replacement or free. */
-inline RESULT window_get_title(const WINDOW* window, UTF8* title) {
-    return ::crywn_window_get_title(window, title);
+inline UTF8 window_get_title(const WINDOW* window) {
+    return ::crywn_window_get_title(window);
 }
 
 /** Set the title from terminated UTF-8; retain no caller-owned title storage. */
@@ -130,8 +130,8 @@ inline RESULT window_get_size_limits(const WINDOW* window, UINT* min_width, UINT
 }
 
 /** Retrieve the current fullscreen mode. */
-inline RESULT window_get_fullscreen_mode(const WINDOW* window, WINDOW_FULLSCREEN_MODE* mode) {
-    return ::crywn_window_get_fullscreen_mode(window, mode);
+inline WINDOW_FULLSCREEN_MODE window_get_fullscreen_mode(const WINDOW* window) {
+    return ::crywn_window_get_fullscreen_mode(window);
 }
 
 /** Determine whether the user can resize the window. */
@@ -198,7 +198,7 @@ inline RESULT window_set_size_limits(WINDOW* window, UINT min_width, UINT min_he
     return ::crywn_window_set_size_limits(window, min_width, min_height, max_width, max_height);
 }
 
-/** Set fullscreen mode; null display selects the current display, zero dimensions select display defaults. Keep the supplied snapshot live through the call. */
+/** Set fullscreen mode with a live snapshot (null selects the current display) and dimensions (zero selects display defaults). */
 inline RESULT window_set_fullscreen(WINDOW* window, WINDOW_FULLSCREEN_MODE mode, const display::DISPLAY* display, UINT width, UINT height) {
     return ::crywn_window_set_fullscreen(window, mode, display, width, height);
 }

@@ -276,6 +276,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
         } else {
             result = crydp_capture_init(capture, primary_only ? (NUINT) 1 : (NUINT) resources->noutput);
             if (status_code_is_success(result.status)) {
+                result = RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0B, 0);
                 DOUBLE scale = crydp_x11_scale(connection);
                 if (primary == None) {
                     result = RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x13, 0);
@@ -308,7 +309,18 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
     }
     XRRFreeScreenResources(resources);
     XCloseDisplay(connection);
-    return RESULT(result.status, 0x13, result.operation, result.detail);
+    switch (result.operation) {
+        case 0x0C: return RESULT(result.status, 0x13, 0x0C, result.detail);
+        case 0x0D: return RESULT(result.status, 0x13, 0x0D, result.detail);
+        case 0x0E: return RESULT(result.status, 0x13, 0x0E, result.detail);
+        case 0x0F: return RESULT(result.status, 0x13, 0x0F, result.detail);
+        case 0x10: return RESULT(result.status, 0x13, 0x10, result.detail);
+        case 0x11: return RESULT(result.status, 0x13, 0x11, result.detail);
+        case 0x13: return RESULT(result.status, 0x13, 0x13, result.detail);
+        case 0x14: return RESULT(result.status, 0x13, 0x14, result.detail);
+        case 0x15: return RESULT(result.status, 0x13, 0x15, result.detail);
+        default: return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0B, 0);
+    }
 #else
     (void) capture;
     (void) primary_only;
@@ -376,14 +388,22 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         used += (NUINT) count;
     }
     int closed = close(fd);
-    if (status != STATUS_CODE_SUCCESS) {
-        return RESULT(status, 0x05, 0x15, 0);
-    }
     if (closed != 0) {
-        return RESULT(crydp_errno(errno), 0x05, 0x16, 0);
+        STATUS_CODE cleanup = crydp_errno(errno);
+        if (!status_code_is_success(status)) {
+            return RESULT(status, 0x05, 0x18, cleanup);
+        }
+        return RESULT(cleanup, 0x05, 0x16, 0);
+    }
+    if (!status_code_is_success(status)) {
+        return RESULT(status, 0x05, 0x15, 0);
     }
     if (used == sizeof(bytes)) {
         return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x17, 0);
     }
-    return crydp_copy_edid(bytes, used, output, capacity, required);
+    RESULT copied = crydp_copy_edid(bytes, used, output, capacity, required);
+    if (copied.status == STATUS_CODE_ERROR_NOT_FOUND) return RESULT(copied.status, 0x05, 0x01, copied.detail);
+    if (copied.status == STATUS_CODE_ERROR_BUFFER_OVERFLOW) return RESULT(copied.status, 0x05, 0x03, copied.detail);
+    if (!output) return RESULT(copied.status, 0x05, 0x02, copied.detail);
+    return RESULT(copied.status, 0x05, 0x04, copied.detail);
 }

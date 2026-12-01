@@ -33,7 +33,7 @@ inline RESULT displays_get(const DISPLAY** displays, NUINT* count) {
     return ::crydp_displays_get(displays, count);
 }
 
-/** Release a captured collection; null requires no release. On failure retain the pointer for cleanup retry only. */
+/** Release a captured collection; null requires no release and failure retains the pointer for cleanup retry only. */
 inline RESULT displays_free(const DISPLAY* displays) {
     return ::crydp_displays_free(displays);
 }
@@ -43,7 +43,7 @@ inline RESULT display_get_primary(const DISPLAY** display) {
     return ::crydp_display_get_primary(display);
 }
 
-/** Release a captured primary snapshot; null requires no release. On failure retain the pointer for cleanup retry only. */
+/** Release a captured primary snapshot; null requires no release and failure retains the pointer for cleanup retry only. */
 inline RESULT display_free(const DISPLAY* display) {
     return ::crydp_display_free(display);
 }

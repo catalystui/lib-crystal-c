@@ -7,7 +7,7 @@ struct CRYDP_NAMES {
     NUINT manufacturer;
 };
 
-/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, platform display helpers 0x16–0x18, Win32 callback 0x19. Public contexts 0x01 through 0x05. */
+/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, EDID copy 0x15, platform display helpers 0x16–0x18. Public contexts 0x01 through 0x05. */
 
 RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
     if (!capacity) {
@@ -117,7 +117,7 @@ RESULT crydp_edid_names(POINTER native, NUINT native_size, ASCIIW descriptor, AS
     }
     RESULT released = catmm_free(bytes);
     if (!status_code_is_success(released.status)) {
-        return RESULT(STATUS_CODE_FATAL, 0x12, 0x05, 0);
+        return RESULT(status_code_is_fatal(result.status) ? result.status : STATUS_CODE_FATAL, 0x12, 0x05, released.status);
     }
     if (status_code_is_fatal(result.status) || result.status == STATUS_CODE_ERROR_ALLOCATION_FAILED) {
         return RESULT(result.status, 0x12, 0x06, result.detail);
@@ -139,7 +139,7 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
         if (capture.memory) {
             RESULT released = catmm_free(capture.memory);
             if (!status_code_is_success(released.status)) {
-                return RESULT(STATUS_CODE_FATAL, 0x14, 0x01, 0);
+                return RESULT(status_code_is_fatal(result.status) ? result.status : STATUS_CODE_FATAL, 0x14, 0x01, released.status);
             }
         }
         if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
@@ -208,17 +208,17 @@ CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display) {
 
 CATALYST_RESULT crydp_copy_edid(CATMMLIB_POINTER bytes, CATALYST_NUINT length, CATMMLIB_POINTERW output, CATALYST_NUINT capacity, CATALYST_NUINT* required) {
     if (!length) {
-        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x01, 0);
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x15, 0x01, 0);
     }
     *required = length;
     if (!output) {
-        return RESULT(STATUS_CODE_SUCCESS, 0x05, 0x02, 0);
+        return RESULT(STATUS_CODE_SUCCESS, 0x15, 0x02, 0);
     }
     if (capacity < length) {
-        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x03, 0);
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x15, 0x03, 0);
     }
     catmm_copy(output, bytes, length);
-    return RESULT(STATUS_CODE_SUCCESS, 0x05, 0x04, 0);
+    return RESULT(STATUS_CODE_SUCCESS, 0x15, 0x04, 0);
 }
 
 /* -------------------------------------------------------------------------------------------------

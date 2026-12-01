@@ -152,7 +152,10 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
         if (!capture->count) {
             return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0F, 0);
         }
-        return RESULT(outcome.status, 0x13, outcome.operation, outcome.detail);
+        if (status_code_is_warning(outcome.status)) {
+            return RESULT(outcome.status, 0x13, 0x11, outcome.detail);
+        }
+        return RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0D, 0);
     }
 }
 
@@ -217,8 +220,17 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         }
     }
     RESULT released = catmm_free(memory);
-    if (released.status != STATUS_CODE_SUCCESS) {
-        return RESULT(released.status, 0x05, 0x56, released.detail);
+    if (!status_code_is_success(released.status)) {
+        if (status == STATUS_CODE_ERROR_IO_ERROR) {
+            return RESULT(STATUS_CODE_FATAL, 0x05, 0x61, released.status);
+        }
+        if (status == STATUS_CODE_ERROR_INVALID_STATE) {
+            return RESULT(STATUS_CODE_FATAL, 0x05, 0x62, released.status);
+        }
+        if (status == STATUS_CODE_ERROR_NOT_FOUND) {
+            return RESULT(STATUS_CODE_FATAL, 0x05, 0x63, released.status);
+        }
+        return RESULT(STATUS_CODE_FATAL, 0x05, 0x56, released.status);
     }
     if (status != STATUS_CODE_SUCCESS) {
         return RESULT(status, 0x05, 0x57, 0);
@@ -234,14 +246,14 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
     }
     CFDictionaryRef match = 0;
     io_service_t service;
-    BYTE cleanup_operation = 0;
+    BOOL service_release_failed = FALSE;
     while ((service = IOIteratorNext(iterator)) != 0) {
         CFDictionaryRef info = IODisplayCreateInfoDictionary(service, kIODisplayOnlyPreferredName);
         if (IOObjectRelease(service) != KERN_SUCCESS) {
             if (info) {
                 CFRelease(info);
             }
-            cleanup_operation = 0x5F;
+            service_release_failed = TRUE;
             break;
         }
         if (!info) {
@@ -259,14 +271,21 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         }
         match = info;
     }
-    if (IOObjectRelease(iterator) != KERN_SUCCESS && !cleanup_operation) {
-        cleanup_operation = 0x60;
-    }
-    if (cleanup_operation && status == STATUS_CODE_SUCCESS) {
+    BOOL iterator_release_failed = IOObjectRelease(iterator) != KERN_SUCCESS ? TRUE : FALSE;
+    if (service_release_failed || iterator_release_failed) {
         if (match) {
             CFRelease(match);
         }
-        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, cleanup_operation, 0);
+        if (service_release_failed && iterator_release_failed) {
+            return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x64, STATUS_CODE_ERROR_IO_ERROR);
+        }
+        if (service_release_failed) {
+            return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x5F, 0);
+        }
+        if (!status_code_is_success(status)) {
+            return RESULT(status, 0x05, 0x65, STATUS_CODE_ERROR_IO_ERROR);
+        }
+        return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x05, 0x60, 0);
     }
     if (status != STATUS_CODE_SUCCESS) {
         if (match) {
@@ -278,20 +297,24 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5B, 0);
     }
     CFTypeRef value = CFDictionaryGetValue(match, CFSTR("IODisplayEDID"));
-    RESULT result;
     if (!value) {
-        result = RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5C, 0);
-    } else if (CFGetTypeID(value) != CFDataGetTypeID()) {
-        result = RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x5D, 0);
-    } else {
-        CFDataRef data = (CFDataRef) value;
-        CFIndex length = CFDataGetLength(data);
-        if (length < 0) {
-            result = RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x5E, 0);
-        } else {
-            result = crydp_copy_edid(CFDataGetBytePtr(data), (NUINT) length, output, capacity, required);
-        }
+        CFRelease(match);
+        return RESULT(STATUS_CODE_ERROR_NOT_FOUND, 0x05, 0x5C, 0);
     }
+    if (CFGetTypeID(value) != CFDataGetTypeID()) {
+        CFRelease(match);
+        return RESULT(STATUS_CODE_ERROR_MALFORMED_INPUT, 0x05, 0x5D, 0);
+    }
+    CFDataRef data = (CFDataRef) value;
+    CFIndex length = CFDataGetLength(data);
+    if (length < 0) {
+        CFRelease(match);
+        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x05, 0x5E, 0);
+    }
+    RESULT copied = crydp_copy_edid(CFDataGetBytePtr(data), (NUINT) length, output, capacity, required);
     CFRelease(match);
-    return result;
+    if (copied.status == STATUS_CODE_ERROR_NOT_FOUND) return RESULT(copied.status, 0x05, 0x01, copied.detail);
+    if (copied.status == STATUS_CODE_ERROR_BUFFER_OVERFLOW) return RESULT(copied.status, 0x05, 0x03, copied.detail);
+    if (!output) return RESULT(copied.status, 0x05, 0x02, copied.detail);
+    return RESULT(copied.status, 0x05, 0x04, copied.detail);
 }

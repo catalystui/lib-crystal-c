@@ -29,6 +29,8 @@ A partial warning returns a usable snapshot: unavailable numeric properties are 
 
 On Linux, `athid_system_get_display_server()` determines the capture backend without verifying connectivity. A headless or unidentified session reports `ERROR_NOT_FOUND`; other unsupported servers report `ERROR_SYSTEM_NOT_SUPPORTED`. A recognized X11 session without a compiled X11 backend, or a Wayland session, reports `ERROR_NOT_IMPLEMENTED`.
 
+If native operations and cleanup both fail, the primary error status is retained and the cleanup status is recorded in detail at a distinct reporting site. For an unrecoverable private allocation release failure, fatal severity and the release status in detail take precedence; where a preceding failure cannot fit in the four bytes, only the release failure is retained. A third simultaneous cleanup failure retains the primary and last cleanup statuses and identifies the triple failure at its own site. Windows native names are converted through Core UTF-16LE conversion, including its leading BOM handling.
+
 The native EDID operation does not synthesize bytes or validate an entire EDID. In particular, some Apple Silicon built-in panels lack a matching IOKit record; ambiguous display identity also prevents retrieval. Snapshot capture can still succeed with partial information. The standalone EDID field operations only require a readable 128-byte base block and can be used without a windowing environment.
 
 See [Assumptions](../../assumptions/index.md) for Crystal-wide requirements.
@@ -101,9 +103,9 @@ typedef struct CRYDPLIB_DISPLAY {
 
 `descriptor` — Terminated UTF-8 display name; empty if unavailable.  
 `manufacturer` — Terminated UTF-8 EISA manufacturer identifier, or null if unavailable.  
-`refresh_rate` — Current mode refresh rate in hertz; zero if unavailable.
-`x`, `y` — Desktop position relative to the primary display, or native desktop origin when no primary is designated. Positive axes extend right and down.
-`width`, `height` — Current display mode extent in pixels.
+`refresh_rate` — Current mode refresh rate in hertz; zero if unavailable.  
+`x`, `y` — Desktop position relative to the primary display, or native desktop origin when no primary is designated. Positive axes extend right and down.  
+`width`, `height` — Current display mode extent in pixels.  
 `rotation` — Clockwise rotation in degrees; zero if unavailable.  
 `orientation` — Cardinal orientation or unknown.  
 `ppi` — Estimated physical pixels per inch; zero if unavailable.  
@@ -117,35 +119,35 @@ typedef struct CRYDPLIB_DISPLAY {
 
 Orientation unavailable.
 
-**Value:** `0x00`
+**Value:** `0x00`  
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_UNKNOWN`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE
 
 Landscape (0° clockwise).
 
-**Value:** `0x01`
+**Value:** `0x01`  
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_LANDSCAPE`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT
 
 Portrait (90° clockwise).
 
-**Value:** `0x02`
+**Value:** `0x02`  
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_PORTRAIT`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED
 
 Flipped landscape (180° clockwise).
 
-**Value:** `0x03`
+**Value:** `0x03`  
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED`
 
 ### CRYDPLIB_DISPLAY_ORIENTATION_PORTRAIT_FLIPPED
 
 Flipped portrait (270° clockwise).
 
-**Value:** `0x04`
+**Value:** `0x04`  
 **C++ equivalent:** `catalyst::display::DISPLAY_ORIENTATION_PORTRAIT_FLIPPED`
 
 ## Functions
@@ -171,7 +173,8 @@ Capture all currently available displays into one contiguous owned allocation. S
 
 | Result | Status | Operation | Detail |
 | --- | --- | --- | --- |
-| `0xC0010100` | `FATAL` | Failed capture cleanup; no snapshot published | — |
+| `0xC0010182` | `FATAL` | Failed capture cleanup; no snapshot published | Core release: invalid state |
+| `0xC0010184` | `FATAL` | Failed capture cleanup; no snapshot published | Core release: access denied |
 | `0x82010200` | `ERROR_INVALID_STATE` | Capture or dependency failure | — |
 | `0x83010200` | `ERROR_MALFORMED_INPUT` | Capture or dependency failure | — |
 | `0x84010200` | `ERROR_ACCESS_DENIED` | Capture or dependency failure | — |
@@ -183,6 +186,12 @@ Capture all currently available displays into one contiguous owned allocation. S
 | `0x91010200` | `ERROR_ALLOCATION_FAILED` | Capture or dependency failure | — |
 | `0xA0010200` | `ERROR_IO_ERROR` | Capture or dependency failure | — |
 | `0xC0010200` | `FATAL` | Capture or dependency failure | — |
+| `0xC0010282` | `FATAL` | Unrecoverable dependency cleanup failure | Invalid state |
+| `0xC0010284` | `FATAL` | Unrecoverable dependency cleanup failure | Access denied |
+| `0xC00102A0` | `FATAL` | Unrecoverable dependency cleanup failure | I/O error |
+| `0x83010205` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Unpaired low surrogate |
+| `0x83010207` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Invalid surrogate pair |
+| `0xSS0102A0` | Error | Windows: capture and Shcore release both failed | I/O error; SS is one of 82, 83, 84, 89, 90, 91, A0 as applicable |
 | `0x82010284` | `ERROR_INVALID_STATE` | Allocation resize: dual cleanup failure | Other failure status (access denied) |
 | `0x84010282` | `ERROR_ACCESS_DENIED` | Allocation resize: dual cleanup failure | Other failure status (invalid state) |
 | `0x01010300` | `SUCCESS_NOOP` | Empty or absent snapshot | — |
@@ -238,7 +247,8 @@ Capture the designated primary display independently of any existing snapshot. S
 
 | Result | Status | Operation | Detail |
 | --- | --- | --- | --- |
-| `0xC0030100` | `FATAL` | Failed capture cleanup; no snapshot published | — |
+| `0xC0030182` | `FATAL` | Failed capture cleanup; no snapshot published | Core release: invalid state |
+| `0xC0030184` | `FATAL` | Failed capture cleanup; no snapshot published | Core release: access denied |
 | `0x82030200` | `ERROR_INVALID_STATE` | Capture or dependency failure | — |
 | `0x83030200` | `ERROR_MALFORMED_INPUT` | Capture or dependency failure | — |
 | `0x84030200` | `ERROR_ACCESS_DENIED` | Capture or dependency failure | — |
@@ -250,6 +260,12 @@ Capture the designated primary display independently of any existing snapshot. S
 | `0x91030200` | `ERROR_ALLOCATION_FAILED` | Capture or dependency failure | — |
 | `0xA0030200` | `ERROR_IO_ERROR` | Capture or dependency failure | — |
 | `0xC0030200` | `FATAL` | Capture or dependency failure | — |
+| `0xC0030282` | `FATAL` | Unrecoverable dependency cleanup failure | Invalid state |
+| `0xC0030284` | `FATAL` | Unrecoverable dependency cleanup failure | Access denied |
+| `0xC00302A0` | `FATAL` | Unrecoverable dependency cleanup failure | I/O error |
+| `0x83030205` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Unpaired low surrogate |
+| `0x83030207` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Invalid surrogate pair |
+| `0xSS0302A0` | Error | Windows: capture and Shcore release both failed | I/O error; SS is one of 82, 83, 84, 89, 90, 91, A0 as applicable |
 | `0x82030284` | `ERROR_INVALID_STATE` | Allocation resize: dual cleanup failure | Other failure status (access denied) |
 | `0x84030282` | `ERROR_ACCESS_DENIED` | Allocation resize: dual cleanup failure | Other failure status (invalid state) |
 | `0x01030300` | `SUCCESS_NOOP` | Empty or absent snapshot | — |
@@ -411,8 +427,8 @@ Retrieve raw native EDID bytes for a native display reference. To query the exte
 | `0x86055500` | `ERROR_SYSTEM_NOT_SUPPORTED` | Darwin: allocate display ID array | — |
 | `0x90055500` | `ERROR_BUFFER_OVERFLOW` | Darwin: allocate display ID array | — |
 | `0x91055500` | `ERROR_ALLOCATION_FAILED` | Darwin: allocate display ID array | — |
-| `0x82055600` | `ERROR_INVALID_STATE` | Darwin: release display ID array | — |
-| `0x84055600` | `ERROR_ACCESS_DENIED` | Darwin: release display ID array | — |
+| `0xC0055682` | `FATAL` | Darwin: unrecoverable display ID array release failure | Invalid state |
+| `0xC0055684` | `FATAL` | Darwin: unrecoverable display ID array release failure | Access denied |
 | `0x82055700` | `ERROR_INVALID_STATE` | Darwin: ambiguous online display identity | — |
 | `0x88055700` | `ERROR_NOT_FOUND` | Darwin: requested display absent from enumeration | — |
 | `0xA0055700` | `ERROR_IO_ERROR` | Darwin: display enumeration failed | — |
@@ -425,6 +441,18 @@ Retrieve raw native EDID bytes for a native display reference. To query the exte
 | `0x90055E00` | `ERROR_BUFFER_OVERFLOW` | Darwin: negative data extent | — |
 | `0xA0055F00` | `ERROR_IO_ERROR` | Darwin: release display service failed | — |
 | `0xA0056000` | `ERROR_IO_ERROR` | Darwin: release iterator failed | — |
+| `0xSS0518DD` | Error | Linux: both read and close failed | SS is the read status and DD the close status; each is one of 84, 86, 88, 89, 91, A0 |
+| `0xSS053EDD` | Error | Windows: both registry read and key close failed | SS is the read status and DD the close status; each is one of 84, 86, 88, 89, 91, A0 |
+| `0xSS053FDD` | Error | Windows: EDID operation and device information set destruction failed | SS is the earlier error (83, 84, 86, 88, 89, 91, A0); DD is the destruction error (84, 86, 88, 89, 91, A0) |
+| `0xSS0540DD` | Error | Windows: registry read, key close, and device information set destruction failed | SS is the read error and DD the destruction error; each is one of 84, 86, 88, 89, 91, A0; key close also failed |
+| `0xC0056182` | `FATAL` | Darwin: enumeration error and unrecoverable display ID array release failure | Invalid state |
+| `0xC0056184` | `FATAL` | Darwin: enumeration error and unrecoverable display ID array release failure | Access denied |
+| `0xC0056282` | `FATAL` | Darwin: ambiguous display identity and unrecoverable display ID array release failure | Invalid state |
+| `0xC0056284` | `FATAL` | Darwin: ambiguous display identity and unrecoverable display ID array release failure | Access denied |
+| `0xC0056382` | `FATAL` | Darwin: display not found and unrecoverable display ID array release failure | Invalid state |
+| `0xC0056384` | `FATAL` | Darwin: display not found and unrecoverable display ID array release failure | Access denied |
+| `0xA00564A0` | `ERROR_IO_ERROR` | Darwin: both display service and iterator release failed | Iterator I/O error |
+| `0x820565A0` | `ERROR_INVALID_STATE` | Darwin: ambiguous IOKit match and iterator release failed | Iterator I/O error |
 | `0x85057000` | `ERROR_NOT_IMPLEMENTED` | Native backend not implemented | — |
 
 Native error translations at the listed Windows and Linux reporting sites depend on the underlying OS error. Successful retrieval reports raw data rather than certifying its format.
