@@ -246,14 +246,14 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
     }
     CFDictionaryRef match = 0;
     io_service_t service;
-    BOOL service_release_failed = FALSE;
+    CATALYST_BOOL service_release_failed = CATALYST_FALSE;
     while ((service = IOIteratorNext(iterator)) != 0) {
         CFDictionaryRef info = IODisplayCreateInfoDictionary(service, kIODisplayOnlyPreferredName);
         if (IOObjectRelease(service) != KERN_SUCCESS) {
             if (info) {
                 CFRelease(info);
             }
-            service_release_failed = TRUE;
+            service_release_failed = CATALYST_TRUE;
             break;
         }
         if (!info) {
@@ -271,7 +271,7 @@ CATALYST_RESULT crydp_display_get_edid(CATMMLIB_POINTER display, CATALYST_NUINT 
         }
         match = info;
     }
-    BOOL iterator_release_failed = IOObjectRelease(iterator) != KERN_SUCCESS ? TRUE : FALSE;
+    CATALYST_BOOL iterator_release_failed = IOObjectRelease(iterator) != KERN_SUCCESS ? CATALYST_TRUE : CATALYST_FALSE;
     if (service_release_failed || iterator_release_failed) {
         if (match) {
             CFRelease(match);
