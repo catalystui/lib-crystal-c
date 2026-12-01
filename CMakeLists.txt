@@ -16,17 +16,22 @@ endif()
 
 # Reuse a parent's Core targets or resolve the same dependency used by Aether.
 option(CATALYST_CRYSTAL_USE_INSTALLED_CORE "Consume an installed catalyst-core package" OFF)
-set(CATALYST_CORE_REVISION "3858cea10e0fdbe5329f9a927be7a1c1578d023a" CACHE STRING "Core source revision")
+set(CATALYST_CORE_REVISION "cf4ff4af2993a0dea9732c4284752ac81ef7be0a" CACHE STRING "Core source revision")
 if(NOT TARGET Catalyst::catalyst)
     if(CATALYST_CRYSTAL_USE_INSTALLED_CORE)
         find_package(catalyst-core 1.0.0 EXACT CONFIG REQUIRED GLOBAL)
     else()
         include(FetchContent)
+        set(CORE_FETCH_OPTIONS EXCLUDE_FROM_ALL)
+        if(CATALYST_CORE_INSTALL)
+            set(CORE_FETCH_OPTIONS "")
+        endif()
         FetchContent_Declare(
             catalyst-core
             GIT_REPOSITORY https://github.com/catalystui/lib-core-c.git
             GIT_TAG "${CATALYST_CORE_REVISION}"
             GIT_SUBMODULES cmake
+            ${CORE_FETCH_OPTIONS}
         )
         FetchContent_MakeAvailable(catalyst-core)
     endif()
@@ -50,14 +55,19 @@ elseif(TARGET_PLATFORM_DARWIN)
 elseif(TARGET_PLATFORM_LINUX)
     set(CRYDPLIB_PLATFORM_SOURCE src/crydplib.linux.cpp)
     # Reuse parent-provided Aether targets or resolve a pinned source revision.
-    set(CATALYST_AETHER_REVISION "b9b771b69d5406bd9269dd49a84c2fcccf9a1510" CACHE STRING "Aether source revision")
+    set(CATALYST_AETHER_REVISION "4227b93bdb2da4b8052af7fe749e89f535ffac42" CACHE STRING "Aether source revision")
     if(NOT TARGET Catalyst::athid_static AND NOT TARGET Catalyst::athid_shared)
         include(FetchContent)
+        set(AETHER_FETCH_OPTIONS EXCLUDE_FROM_ALL)
+        if(CATALYST_AETHER_INSTALL)
+            set(AETHER_FETCH_OPTIONS "")
+        endif()
         FetchContent_Declare(
             catalyst-aether
             GIT_REPOSITORY https://github.com/catalystui/lib-aether-c.git
             GIT_TAG "${CATALYST_AETHER_REVISION}"
             GIT_SUBMODULES cmake
+            ${AETHER_FETCH_OPTIONS}
         )
         FetchContent_MakeAvailable(catalyst-aether)
     endif()
