@@ -2,7 +2,7 @@
 
 using namespace catalyst;
 
-RESULT crydp_capture_native(CRYDP_CAPTURE*, CATALYST_BOOL) {
+RESULT crydp_capture_native(CATRLLIB_ARRAY*, CATALYST_BOOL) {
     return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x01, 0);
 }
 

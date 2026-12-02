@@ -2,6 +2,7 @@
 #define CRYDPLIB_H
 #include "catalyst.h"
 #include "catmmlib.h"
+#include "catrllib.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -59,11 +60,11 @@ typedef struct CRYDPLIB_DISPLAY {
  * C API :: DISPLAY OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Capture all displays into distinct writable outputs; empty or failed capture outputs null and zero count. */
-CRYDPLIB_API CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, CATALYST_NUINT* count);
+/** Capture all displays into unused Array storage; empty or failed capture leaves an initialized empty Array. */
+CRYDPLIB_API CATALYST_RESULT crydp_displays_get(CATRLLIB_ARRAY* displays);
 
-/** Release a captured collection; null requires no release and failure retains the pointer for cleanup retry only. */
-CRYDPLIB_API CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays);
+/** Release a captured Array and its strings; do not mutate its records or metadata, and retain it on failure for cleanup retry only. */
+CRYDPLIB_API CATALYST_RESULT crydp_displays_free(CATRLLIB_ARRAY* displays);
 
 /** Capture the primary display into a writable output; absence or failure outputs null. */
 CRYDPLIB_API CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display);

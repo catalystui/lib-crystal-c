@@ -17,7 +17,7 @@ typedef HRESULT (WINAPI *CRYDP_GET_DPI)(HMONITOR, MONITOR_DPI_TYPE, ::UINT*, ::U
 typedef HRESULT (WINAPI *CRYDP_GET_AWARENESS)(HANDLE, PROCESS_DPI_AWARENESS*);
 
 struct CRYDP_WIN_CAPTURE {
-    CRYDP_CAPTURE* capture;
+    CATRLLIB_ARRAY* capture;
     CATALYST_BOOL primary;
     CATALYST_BOOL measuring;
     NUINT count;
@@ -169,7 +169,7 @@ static ::BOOL CALLBACK crydp_win_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM p
     return 1;
 }
 
-RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
+RESULT crydp_capture_native(CATRLLIB_ARRAY* capture, CATALYST_BOOL primary) {
     CRYDP_WIN_CAPTURE state;
     state.capture = capture;
     state.primary = primary;
@@ -189,7 +189,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
     if (!state.count) {
         return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0C, 0);
     }
-    RESULT allocated = crydp_capture_init(capture, state.count);
+    RESULT allocated = catrl_array_expand(capture, state.count);
     if (!status_code_is_success(allocated.status)) {
         return RESULT(allocated.status, 0x13, 0x0D, allocated.detail);
     }
@@ -226,7 +226,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
         }
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x13, 0x0F, 0);
     }
-    if (capture->count != state.count) {
+    if (capture->length != state.count) {
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x13, 0x10, 0);
     }
     return RESULT(state.status, 0x13, 0x14, state.detail);

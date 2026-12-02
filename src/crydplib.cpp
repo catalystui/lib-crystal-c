@@ -2,73 +2,61 @@
 
 using namespace catalyst;
 
-struct CRYDP_NAMES {
-    NUINT descriptor;
-    NUINT manufacturer;
-};
-
-/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, EDID copy 0x15, platform display helpers 0x16–0x18. Public contexts 0x01 through 0x05. */
-
-RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
-    if (!capacity) {
-        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x10, 0x01, 0);
-    }
-    const NUINT stride = (NUINT) (sizeof(CRYDPLIB_DISPLAY) + sizeof(CRYDP_NAMES));
-    if (capacity > CATALYST_NUINT_MAX / stride) {
-        return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x10, 0x02, 0);
-    }
-    RESULT result = catmm_alloc(&capture->memory, capacity * stride);
-    if (!status_code_is_success(result.status)) {
-        return RESULT(result.status, 0x10, 0x03, result.detail);
-    }
-    capture->capacity = capacity;
-    capture->used = capacity * stride;
-    return RESULT(STATUS_CODE_SUCCESS, 0x10, 0x04, 0);
-}
+/* Private contexts: release 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, EDID copy 0x15, platform display helpers 0x16–0x18. Public contexts 0x01 through 0x05. */
 
 /* Descriptor_size excludes termination; manufacturer is null or three ASCII letters.
- * The input record and text are independent of the growing allocation. */
-RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* display, UTF8 descriptor, NUINT descriptor_size, UTF8 manufacturer) {
-    if (capture->count == capture->capacity) {
+ * The record and its strings are independent of the Array storage. */
+RESULT crydp_capture_append(CATRLLIB_ARRAY* capture, const CRYDPLIB_DISPLAY* display, UTF8 descriptor, NUINT descriptor_size, UTF8 manufacturer) {
+    if (capture->length == capture->capacity) {
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x11, 0x01, 0);
     }
     NUINT extra = manufacturer ? (NUINT) 5 : (NUINT) 1;
-    if (descriptor_size > CATALYST_NUINT_MAX - extra || capture->used > CATALYST_NUINT_MAX - descriptor_size - extra) {
+    if (descriptor_size > CATALYST_NUINT_MAX - extra) {
         return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x11, 0x02, 0);
     }
-    NUINT end = capture->used + descriptor_size + extra;
-    RESULT result = catmm_realloc(&capture->memory, end);
+    POINTERW memory = 0;
+    RESULT result = catmm_alloc(&memory, descriptor_size + extra);
     if (!status_code_is_success(result.status)) {
         return RESULT(result.status, 0x11, 0x03, result.detail);
     }
-
-    BYTE* bytes = (BYTE*) capture->memory;
-    CRYDP_NAMES names;
-    names.descriptor = capture->used;
-    names.manufacturer = manufacturer ? capture->used + descriptor_size + 1 : 0;
+    BYTE* bytes = (BYTE*) memory;
     if (descriptor_size) {
-        catmm_copy(bytes + names.descriptor, descriptor, descriptor_size);
+        catmm_copy(bytes, descriptor, descriptor_size);
     }
-    bytes[names.descriptor + descriptor_size] = 0;
+    bytes[descriptor_size] = 0;
+    CRYDPLIB_DISPLAY record = *display;
+    record.descriptor = bytes;
+    record.manufacturer = 0;
     if (manufacturer) {
-        catmm_copy(bytes + names.manufacturer, manufacturer, 4);
+        catmm_copy(bytes + descriptor_size + 1, manufacturer, 4);
+        record.manufacturer = bytes + descriptor_size + 1;
     }
-    catmm_copy(bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) + capture->count * sizeof(CRYDP_NAMES), &names, sizeof(names));
-    catmm_copy(bytes + capture->count * sizeof(CRYDPLIB_DISPLAY), display, sizeof(*display));
-    ++capture->count;
-    capture->used = end;
+    catrl_array_add(capture, &record);
     return RESULT(STATUS_CODE_SUCCESS, 0x11, 0x04, 0);
 }
 
-static void crydp_capture_finish(CRYDP_CAPTURE* capture) {
-    BYTE* bytes = (BYTE*) capture->memory;
-    CRYDPLIB_DISPLAY* displays = (CRYDPLIB_DISPLAY*) bytes;
-    for (NUINT i = 0; i < capture->count; ++i) {
-        CRYDP_NAMES names;
-        catmm_copy(&names, bytes + capture->capacity * sizeof(CRYDPLIB_DISPLAY) + i * sizeof(CRYDP_NAMES), sizeof(names));
-        displays[i].descriptor = bytes + names.descriptor;
-        displays[i].manufacturer = names.manufacturer ? bytes + names.manufacturer : 0;
+/* Release strings before the Array. Clear released pointers so a failed
+ * release can be retried without freeing a string twice. */
+static RESULT crydp_release(CATRLLIB_ARRAY* displays) {
+    if (!displays || !displays->data) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x10, 0x01, 0);
     }
+    for (NUINT i = 0; i < displays->length; ++i) {
+        CRYDPLIB_DISPLAY* display = (CRYDPLIB_DISPLAY*) catrl_array_get(displays, i);
+        if (display->descriptor) {
+            RESULT result = catmm_free((POINTERW) display->descriptor);
+            if (!status_code_is_success(result.status)) {
+                return RESULT(result.status, 0x10, 0x02, result.detail);
+            }
+            display->descriptor = 0;
+            display->manufacturer = 0;
+        }
+    }
+    RESULT result = catrl_array_free(displays);
+    if (!status_code_is_success(result.status)) {
+        return RESULT(result.status, 0x10, 0x03, result.detail);
+    }
+    return RESULT(STATUS_CODE_SUCCESS, 0x10, 0x04, 0);
 }
 
 CRYDPLIB_DISPLAY_ORIENTATION crydp_orientation(DOUBLE rotation) {
@@ -130,26 +118,22 @@ RESULT crydp_edid_names(POINTER native, NUINT native_size, ASCIIW descriptor, AS
 
 /* The native capture publishes nothing on error. An unsuccessful cleanup
  * cannot transfer a partially constructed snapshot to the caller. */
-static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL primary) {
-    *displays = 0;
-    *count = 0;
-    CRYDP_CAPTURE capture = { 0, 0, 0, 0 };
+static RESULT crydp_get(CATRLLIB_ARRAY* displays, BOOL primary) {
+    catrl_array_init(displays, sizeof(CRYDPLIB_DISPLAY));
+    CATRLLIB_ARRAY capture;
+    catrl_array_init(&capture, sizeof(CRYDPLIB_DISPLAY));
     RESULT result = crydp_capture_native(&capture, primary);
-    if (status_code_is_error(result.status) || status_code_is_fatal(result.status) || !capture.count) {
-        if (capture.memory) {
-            RESULT released = catmm_free(capture.memory);
-            if (!status_code_is_success(released.status)) {
-                return RESULT(status_code_is_fatal(result.status) ? result.status : STATUS_CODE_FATAL, 0x14, 0x01, released.status);
-            }
+    if (status_code_is_error(result.status) || status_code_is_fatal(result.status) || !capture.length) {
+        RESULT released = crydp_release(&capture);
+        if (!status_code_is_success(released.status)) {
+            return RESULT(status_code_is_fatal(result.status) ? result.status : STATUS_CODE_FATAL, 0x14, 0x01, released.status);
         }
         if (status_code_is_error(result.status) || status_code_is_fatal(result.status)) {
             return RESULT(result.status, 0x14, 0x02, result.detail);
         }
         return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x14, 0x03, 0);
     }
-    crydp_capture_finish(&capture);
-    *displays = (const CRYDPLIB_DISPLAY*) capture.memory;
-    *count = capture.count;
+    *displays = capture;
     return RESULT(result.status, 0x14, 0x04, result.detail);
 }
 
@@ -157,8 +141,8 @@ static RESULT crydp_get(const CRYDPLIB_DISPLAY** displays, NUINT* count, BOOL pr
  * C API :: DISPLAY OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, NUINT* count) {
-    RESULT result = crydp_get(displays, count, FALSE);
+CATALYST_RESULT crydp_displays_get(CATRLLIB_ARRAY* displays) {
+    RESULT result = crydp_get(displays, FALSE);
     if (result.operation == 0x01) {
         return RESULT(result.status, 0x01, 0x01, result.detail);
     }
@@ -172,8 +156,9 @@ CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, NUINT* cou
 }
 
 CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display) {
-    NUINT count = 0;
-    RESULT result = crydp_get(display, &count, TRUE);
+    CATRLLIB_ARRAY capture;
+    RESULT result = crydp_get(&capture, TRUE);
+    *display = (const CRYDPLIB_DISPLAY*) capture.data;
     if (result.operation == 0x01) {
         return RESULT(result.status, 0x03, 0x01, result.detail);
     }
@@ -186,20 +171,33 @@ CATALYST_RESULT crydp_display_get_primary(const CRYDPLIB_DISPLAY** display) {
     return RESULT(result.status, 0x03, 0x04, result.detail);
 }
 
-CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays) {
-    if (!displays) {
+CATALYST_RESULT crydp_displays_free(CATRLLIB_ARRAY* displays) {
+    RESULT result = crydp_release(displays);
+    if (result.operation == 0x01) {
         return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x02, 0x02, 0);
     }
-    RESULT result = catmm_free((POINTERW) displays);
-    return RESULT(result.status, 0x02, 0x01, result.detail);
+    if (result.operation == 0x02) {
+        return RESULT(result.status, 0x02, 0x03, result.detail);
+    }
+    if (result.operation == 0x03) {
+        return RESULT(result.status, 0x02, 0x04, result.detail);
+    }
+    return RESULT(STATUS_CODE_SUCCESS, 0x02, 0x01, 0);
 }
 
 CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display) {
     if (!display) {
         return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x04, 0x02, 0);
     }
-    RESULT result = catmm_free((POINTERW) display);
-    return RESULT(result.status, 0x04, 0x01, result.detail);
+    CATRLLIB_ARRAY capture = { (POINTERW) display, sizeof(CRYDPLIB_DISPLAY), 1, 1 };
+    RESULT result = crydp_release(&capture);
+    if (result.operation == 0x02) {
+        return RESULT(result.status, 0x04, 0x03, result.detail);
+    }
+    if (result.operation == 0x03) {
+        return RESULT(result.status, 0x04, 0x04, result.detail);
+    }
+    return RESULT(STATUS_CODE_SUCCESS, 0x04, 0x01, 0);
 }
 
 /* -------------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@ using namespace catalyst;
 
 /* Use explicit CATALYST_BOOL where Objective-C also defines BOOL. */
 
-static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGDirectDisplayID id) {
+static RESULT crydp_darwin_display(CATRLLIB_ARRAY* capture, NSScreen* screen, CGDirectDisplayID id) {
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(id);
     if (!mode) {
         return RESULT(STATUS_CODE_ERROR_IO_ERROR, 0x17, 0x01, 0);
@@ -109,7 +109,7 @@ static RESULT crydp_darwin_display(CRYDP_CAPTURE* capture, NSScreen* screen, CGD
     return RESULT(STATUS_CODE_SUCCESS, 0x17, 0x08, 0);
 }
 
-RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
+RESULT crydp_capture_native(CATRLLIB_ARRAY* capture, CATALYST_BOOL primary) {
     if (![NSThread isMainThread]) {
         return RESULT(STATUS_CODE_ERROR_INVALID_STATE, 0x13, 0x09, 0);
     }
@@ -123,7 +123,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
             return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x13, 0x0B, 0);
         }
         CGDirectDisplayID primary_id = CGMainDisplayID();
-        RESULT result = crydp_capture_init(capture, primary ? (NUINT) 1 : (NUINT) count);
+        RESULT result = catrl_array_expand(capture, primary ? (NUINT) 1 : (NUINT) count);
         if (!status_code_is_success(result.status)) {
             return RESULT(result.status, 0x13, 0x0C, result.detail);
         }
@@ -149,7 +149,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary) {
                 break;
             }
         }
-        if (!capture->count) {
+        if (!capture->length) {
             return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x0F, 0);
         }
         if (status_code_is_warning(outcome.status)) {

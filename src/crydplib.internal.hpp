@@ -4,18 +4,9 @@
 #include "catalyst.hpp"
 #include "catmmlib.hpp"
 
-/* One allocation contains the contiguous public records, private string offsets
- * and terminated strings. Offsets remain valid while the allocation grows. */
-struct CRYDP_CAPTURE {
-    CATMMLIB_POINTERW memory;
-    CATALYST_NUINT capacity;
-    CATALYST_NUINT count;
-    CATALYST_NUINT used;
-};
-
-catalyst::RESULT crydp_capture_init(CRYDP_CAPTURE* capture, CATALYST_NUINT capacity);
-catalyst::RESULT crydp_capture_append(CRYDP_CAPTURE* capture, const CRYDPLIB_DISPLAY* display, CATALYST_UTF8 descriptor, CATALYST_NUINT descriptor_size, CATALYST_UTF8 manufacturer);
-catalyst::RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary);
+/* The capture Array is initialized with CRYDPLIB_DISPLAY elements. */
+catalyst::RESULT crydp_capture_append(CATRLLIB_ARRAY* capture, const CRYDPLIB_DISPLAY* display, CATALYST_UTF8 descriptor, CATALYST_NUINT descriptor_size, CATALYST_UTF8 manufacturer);
+catalyst::RESULT crydp_capture_native(CATRLLIB_ARRAY* capture, CATALYST_BOOL primary);
 CRYDPLIB_DISPLAY_ORIENTATION crydp_orientation(CATALYST_DOUBLE rotation);
 
 /* Retrieve optional hardware names for an exact native display reference.

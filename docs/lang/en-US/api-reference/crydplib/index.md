@@ -9,13 +9,13 @@ Provides owned display snapshots, native EDID retrieval, and EDID descriptor and
 **C++ Header:** `crydplib.hpp`  
 **Namespace:** `catalyst::display`  
 **Library:** `crydp`  
-**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); ATHIDLIB (CatalystUI Aether, Linux only)
+**Dependencies:** CATALYST, CATMMLIB, CATTELIB, CATRLLIB (CatalystUI Core); ATHIDLIB (CatalystUI Aether, Linux only)
 
 ## Usage Notes
 
 CRYDPLIB requires `CATALYST_SUPPORTS_32BIT` and `CATALYST_SUPPORTS_DOUBLE` to be 1. Including either public header on a target without these representations produces a compile-time error, including when using only EDID operations.
 
-Display capture returns contiguous, read-only records and snapshot-owned, terminated `CATALYST_UTF8` storage. Descriptive text is immutable through the public interface; mutable string objects are not part of the snapshot representation. Internal string operations are limited to parsing and conversion. Each capture is independent. Release the original pointer through the corresponding free operation after all borrowers have finished. A collection is released as a whole. Do not modify records, free their strings, release individual collection elements, or use a snapshot after release. Empty capture and absent primary return null and need no release.
+Display capture returns contiguous, read-only records and snapshot-owned, terminated `CATALYST_UTF8` storage. Collections use Core's `CATRLLIB_ARRAY`, with separately owned text per record. Descriptive text is immutable through the public interface; mutable string objects are not part of the snapshot representation. Each capture is independent. Do not mutate the Array metadata or records, apply mutating Core Array operations, free their strings, release individual collection elements, or use a snapshot after release. Release through the corresponding Crystal operation after all borrowers have finished. Empty collections have null `data` and zero `length` and `capacity`; an absent primary returns null. Neither requires release.
 
 A partial warning returns a usable snapshot: unavailable numeric properties are zero, unknown orientation is represented by `CRYDPLIB_DISPLAY_ORIENTATION_UNKNOWN`, an unavailable descriptor is an empty string, and an unavailable manufacturer is null. Zero rotation alone does not distinguish unknown rotation from landscape. Position uses desktop coordinate units, which need not be physical pixels on a scaled desktop. Width and height use the current mode's pixel extent. PPI is a physical density estimate, not a scaling factor. The native desktop origin is used when no primary is designated, with a partial warning for a nonempty collection.
 
@@ -155,15 +155,14 @@ Flipped portrait (270° clockwise).
 ### crydp_displays_get
 
 ```c
-CATALYST_RESULT crydp_displays_get(const CRYDPLIB_DISPLAY** displays, CATALYST_NUINT* count);
+CATALYST_RESULT crydp_displays_get(CATRLLIB_ARRAY* displays);
 ```
 
-Capture all currently available displays into one contiguous owned allocation. Success or a partial warning publishes read-only records and their strings; absence or failure sets both outputs to zero. No stable enumeration order or persistent display identity is guaranteed. Native display configuration can change between captures. Darwin requires the main thread; X11 access must be serialized unless Xlib threading was initialized before any Xlib operation.
+Capture all currently available displays into a Core Array of `CRYDPLIB_DISPLAY` records. Success or a partial warning publishes the Array and its owned strings; absence or failure leaves an initialized empty Array with `size == sizeof(CRYDPLIB_DISPLAY)`. No stable enumeration order or persistent display identity is guaranteed. Native display configuration can change between captures. Darwin requires the main thread; X11 access must be serialized unless Xlib threading was initialized before any Xlib operation.
 
 **Parameters:**
 
-`displays` — Writable output slot receiving the original collection pointer; do not overwrite an unreleased collection pointer.  
-`count` — Separate writable output slot receiving the number of records.
+`displays` — Writable, unused Array storage; do not overwrite an unreleased collection. Read `length` for the number of records and borrow `data` as a `const CRYDPLIB_DISPLAY*`.
 
 **C++ equivalent:** `catalyst::display::displays_get`.
 
@@ -203,14 +202,14 @@ Capture all currently available displays into one contiguous owned allocation. S
 ### crydp_displays_free
 
 ```c
-CATALYST_RESULT crydp_displays_free(const CRYDPLIB_DISPLAY* displays);
+CATALYST_RESULT crydp_displays_free(CATRLLIB_ARRAY* displays);
 ```
 
-Release a captured collection and all of its strings; null is a successful no-op. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry, without accessing the collection contents.
+Release a captured Array and all its strings. A null Array pointer or an initialized empty Array with no allocation is a successful no-op. On success all borrowed pointers become invalid and Core resets `data`, `length` and `capacity`, retaining element size. On failure some strings may already have been released; retain the Array for cleanup retry only.
 
 **Parameters:**
 
-`displays` — Original pointer returned by a successful or partially successful collection capture. Null requires no release. All borrowers must have finished.
+`displays` — Original Array initialized by capture, or null. All borrowers must have finished.
 
 **C++ equivalent:** `catalyst::display::displays_free`.
 
@@ -221,9 +220,11 @@ Release a captured collection and all of its strings; null is a successful no-op
 | Result | Status | Operation | Detail |
 | --- | --- | --- | --- |
 | `0x00020100` | `SUCCESS` | Release complete | — |
-| `0x01020200` | `SUCCESS_NOOP` | Null snapshot requires no release | — |
-| `0x82020100` | `ERROR_INVALID_STATE` | Core native release failed; retry with original pointer | — |
-| `0x84020100` | `ERROR_ACCESS_DENIED` | Core native release failed; retry with original pointer | — |
+| `0x01020200` | `SUCCESS_NOOP` | Null or unallocated Array requires no release | — |
+| `0x82020300` | `ERROR_INVALID_STATE` | Core string release failed; retry cleanup | — |
+| `0x84020300` | `ERROR_ACCESS_DENIED` | Core string release failed; retry cleanup | — |
+| `0x82020400` | `ERROR_INVALID_STATE` | Core Array release failed; retry cleanup | — |
+| `0x84020400` | `ERROR_ACCESS_DENIED` | Core Array release failed; retry cleanup | — |
 
 **See Also:** [crydp_displays_get](#crydp_displays_get)
 
@@ -280,7 +281,7 @@ Capture the designated primary display independently of any existing snapshot. S
 CATALYST_RESULT crydp_display_free(const CRYDPLIB_DISPLAY* display);
 ```
 
-Release a single captured primary display and its strings; null is a successful no-op. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure retain the original pointer for retry without accessing the snapshot.
+Release a single captured primary display and its strings; null is a successful no-op. On success all associated pointers become invalid; the caller's pointer is not cleared. On failure some text may already have been released; retain the original pointer for cleanup retry only.
 
 **Parameters:**
 
@@ -296,8 +297,10 @@ Release a single captured primary display and its strings; null is a successful 
 | --- | --- | --- | --- |
 | `0x00040100` | `SUCCESS` | Release complete | — |
 | `0x01040200` | `SUCCESS_NOOP` | Null snapshot requires no release | — |
-| `0x82040100` | `ERROR_INVALID_STATE` | Core native release failed; retry with original pointer | — |
-| `0x84040100` | `ERROR_ACCESS_DENIED` | Core native release failed; retry with original pointer | — |
+| `0x82040300` | `ERROR_INVALID_STATE` | Core string release failed; retry cleanup | — |
+| `0x84040300` | `ERROR_ACCESS_DENIED` | Core string release failed; retry cleanup | — |
+| `0x82040400` | `ERROR_INVALID_STATE` | Core Array release failed; retry cleanup | — |
+| `0x84040400` | `ERROR_ACCESS_DENIED` | Core Array release failed; retry cleanup | — |
 
 **See Also:** [crydp_display_get_primary](#crydp_display_get_primary)
 

@@ -135,7 +135,7 @@ static DOUBLE crydp_x11_scale(Display* connection) {
     return crydp_x11_dpi((ASCII) XGetDefault(connection, "Xft", "dpi")) / 96.0;
 }
 
-static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
+static RESULT crydp_x11_display(CATRLLIB_ARRAY* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
     XRRCrtcInfo* crtc = XRRGetCrtcInfo(connection, resources, output->crtc);
     if (!crtc) {
         return RESULT(STATUS_CODE_ERROR_INTERRUPTED, 0x18, 0x01, 0);
@@ -219,7 +219,7 @@ static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRR
 
 #endif
 
-RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) {
+RESULT crydp_capture_native(CATRLLIB_ARRAY* capture, CATALYST_BOOL primary_only) {
     switch (athid_system_get_display_server()) {
         case ATHIDLIB_DISPLAY_SERVER_X11: break;
         case ATHIDLIB_DISPLAY_SERVER_WAYLAND: return RESULT(STATUS_CODE_ERROR_NOT_IMPLEMENTED, 0x13, 0x07, 0);
@@ -274,7 +274,7 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
         } else if (!resources->noutput) {
             result = RESULT(STATUS_CODE_SUCCESS_NOOP, 0x13, 0x10, 0);
         } else {
-            result = crydp_capture_init(capture, primary_only ? (NUINT) 1 : (NUINT) resources->noutput);
+            result = catrl_array_expand(capture, primary_only ? (NUINT) 1 : (NUINT) resources->noutput);
             if (status_code_is_success(result.status)) {
                 result = RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0B, 0);
                 DOUBLE scale = crydp_x11_scale(connection);

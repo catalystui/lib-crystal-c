@@ -1,6 +1,7 @@
 #ifndef CRYDPLIB_HPP
 #define CRYDPLIB_HPP
 #include "catmmlib.hpp"
+#include "catrllib.hpp"
 #include "crydplib.h"
 
 namespace catalyst {
@@ -28,13 +29,13 @@ typedef ::CRYDPLIB_DISPLAY DISPLAY;
  * C++ API :: DISPLAY OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Capture all displays into distinct writable outputs; empty or failed capture outputs null and zero count. */
-inline RESULT displays_get(const DISPLAY** displays, NUINT* count) {
-    return ::crydp_displays_get(displays, count);
+/** Capture all displays into unused Array storage; empty or failed capture leaves an initialized empty Array. */
+inline RESULT displays_get(ARRAY* displays) {
+    return ::crydp_displays_get(displays);
 }
 
-/** Release a captured collection; null requires no release and failure retains the pointer for cleanup retry only. */
-inline RESULT displays_free(const DISPLAY* displays) {
+/** Release a captured Array and its strings; do not mutate its records or metadata, and retain it on failure for cleanup retry only. */
+inline RESULT displays_free(ARRAY* displays) {
     return ::crydp_displays_free(displays);
 }
 
