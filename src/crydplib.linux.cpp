@@ -10,6 +10,7 @@
 #include <linux/limits.h>
 
 #if CRYDPLIB_HAS_X11
+#include "catcvlib.h"
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/Xrandr.h>
@@ -28,111 +29,70 @@ static const XRRModeInfo* crydp_x11_mode(const XRRScreenResources* resources, RR
     return 0;
 }
 
-/* Xft.dpi is a positive ASCII decimal resource, optionally in scientific notation. */
-static DOUBLE crydp_x11_dpi(ASCII value) {
+/* Missing, malformed or out-of-range Xft DPI leaves scaling unavailable. */
+static RESULT crydp_x11_scale(Display* connection, DOUBLE* scale) {
+    *scale = 0.0;
+    ASCII value = (ASCII) XGetDefault(connection, "Xft", "dpi");
     if (!value) {
-        return 0.0;
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x19, 0x01, 0);
     }
     while (*value == ' ' || (*value >= '\t' && *value <= '\r')) {
         ++value;
     }
-    if (*value == '+') {
-        ++value;
+
+    // Restrict native input to ASCII numeric text before passing it to CATCVLIB.
+    NUINT length = 0;
+    while ((value[length] >= '0' && value[length] <= '9') || value[length] == '.' || value[length] == '+' || value[length] == '-' || value[length] == 'e' || value[length] == 'E') {
+        ++length;
+    }
+    if (!length) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x19, 0x02, 0);
+    }
+    ASCII tail = value + length;
+    while (*tail == ' ' || *tail == '\t' || *tail == '\n') {
+        ++tail;
+    }
+    if (*tail) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x19, 0x03, 0);
     }
 
-    // Accumulate a normalized decimal significand, keeping its decimal order separately.
+    // CATCVLIB requires termination without whitespace; Xlib owns the source.
+    POINTERW memory = 0;
+    UTF8 input = (UTF8) value;
+    if (value[length]) {
+        if (length == CATALYST_NUINT_MAX) {
+            return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x19, 0x04, 0);
+        }
+        RESULT allocated = catmm_alloc(&memory, length + 1);
+        if (!status_code_is_success(allocated.status)) {
+            return RESULT(allocated.status, 0x19, 0x05, allocated.detail);
+        }
+        UTF8W trimmed = (UTF8W) memory;
+        catmm_copy(trimmed, value, length);
+        trimmed[length] = 0;
+        input = trimmed;
+    }
+
     DOUBLE dpi = 0.0;
-    DOUBLE place = 1.0;
-    NINT exponent = 0;
-    BOOL fractional = FALSE;
-    BOOL digits = FALSE;
-    while ((*value >= '0' && *value <= '9') || (*value == '.' && !fractional)) {
-        if (*value == '.') {
-            fractional = TRUE;
-        } else {
-            digits = TRUE;
-            BYTE digit = (BYTE) (*value - '0');
-            if (dpi == 0.0) {
-                if (fractional) {
-                    if (exponent == CATALYST_NINT_MIN) {
-                        return 0.0;
-                    }
-                    --exponent;
-                }
-                dpi = (DOUBLE) digit;
-            } else {
-                if (!fractional) {
-                    if (exponent == CATALYST_NINT_MAX) {
-                        return 0.0;
-                    }
-                    ++exponent;
-                }
-                place /= 10.0;
-                dpi += (DOUBLE) digit * place;
-            }
-        }
-        ++value;
-    }
-    if (!digits || dpi == 0.0) {
-        return 0.0;
-    }
-
-    if (*value == 'e' || *value == 'E') {
-        ++value;
-        BOOL negative = *value == '-' ? TRUE : FALSE;
-        if (*value == '+' || *value == '-') {
-            ++value;
-        }
-        if (*value < '0' || *value > '9') {
-            return 0.0;
-        }
-        NINT adjustment = 0;
-        while (*value >= '0' && *value <= '9') {
-            NINT digit = (NINT) (*value - '0');
-            if (adjustment > (CATALYST_NINT_MAX - digit) / 10) {
-                return 0.0;
-            }
-            adjustment = adjustment * 10 + digit;
-            ++value;
-        }
-        if (negative) {
-            if (exponent < CATALYST_NINT_MIN + adjustment) {
-                return 0.0;
-            }
-            exponent -= adjustment;
-        } else {
-            if (exponent > CATALYST_NINT_MAX - adjustment) {
-                return 0.0;
-            }
-            exponent += adjustment;
+    RESULT converted = catcv_utf8_to_double(input, &dpi);
+    if (memory) {
+        RESULT released = catmm_free(memory);
+        if (!status_code_is_success(released.status)) {
+            return RESULT(status_code_is_fatal(converted.status) ? converted.status : STATUS_CODE_FATAL, 0x19, 0x06, released.status);
         }
     }
-    while (*value == ' ' || *value == '\t' || *value == '\n') {
-        ++value;
+    if (converted.status == STATUS_CODE_ERROR_MALFORMED_INPUT || converted.status == STATUS_CODE_ERROR) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x19, 0x07, 0);
     }
-    if (*value || exponent < -308 || exponent > 308) {
-        return 0.0;
+    if (!status_code_is_success(converted.status)) {
+        return RESULT(converted.status, 0x19, 0x08, converted.detail);
     }
-
-    // CATALYST_DOUBLE guarantees IEEE 754 binary64.
-    const DOUBLE maximum = 1.7976931348623157e308;
-    const DOUBLE minimum = 2.2250738585072014e-308;
-    while (exponent > 0) {
-        if (dpi > maximum / 10.0) {
-            return 0.0;
-        }
-        dpi *= 10.0;
-        --exponent;
+    // Preserve the positive, finite, normal binary64 DPI requirement.
+    if (!(dpi >= 2.2250738585072014e-308 && dpi <= 1.7976931348623157e308)) {
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, 0x19, 0x09, 0);
     }
-    while (exponent < 0) {
-        dpi /= 10.0;
-        ++exponent;
-    }
-    return dpi >= minimum && dpi <= maximum ? dpi : 0.0;
-}
-
-static DOUBLE crydp_x11_scale(Display* connection) {
-    return crydp_x11_dpi((ASCII) XGetDefault(connection, "Xft", "dpi")) / 96.0;
+    *scale = dpi / 96.0;
+    return RESULT(STATUS_CODE_SUCCESS, 0x19, 0x0A, 0);
 }
 
 static RESULT crydp_x11_display(CRYDP_CAPTURE* capture, Display* connection, XRRScreenResources* resources, RROutput output_id, XRROutputInfo* output, DOUBLE origin_x, DOUBLE origin_y, DOUBLE scale) {
@@ -277,7 +237,13 @@ RESULT crydp_capture_native(CRYDP_CAPTURE* capture, CATALYST_BOOL primary_only) 
             result = crydp_capture_init(capture, primary_only ? (NUINT) 1 : (NUINT) resources->noutput);
             if (status_code_is_success(result.status)) {
                 result = RESULT(STATUS_CODE_SUCCESS, 0x13, 0x0B, 0);
-                DOUBLE scale = crydp_x11_scale(connection);
+                DOUBLE scale = 0.0;
+                RESULT scaled = crydp_x11_scale(connection, &scale);
+                if (!status_code_is_success(scaled.status)) {
+                    XRRFreeScreenResources(resources);
+                    XCloseDisplay(connection);
+                    return RESULT(scaled.status, 0x13, 0x19, scaled.detail);
+                }
                 if (primary == None) {
                     result = RESULT(STATUS_CODE_WARNING_PARTIAL, 0x13, 0x13, 0);
                 }

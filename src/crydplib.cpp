@@ -7,7 +7,7 @@ struct CRYDP_NAMES {
     NUINT manufacturer;
 };
 
-/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, EDID copy 0x15, platform display helpers 0x16–0x18. Public contexts 0x01 through 0x05. */
+/* Private contexts: allocation 0x10, append 0x11, EDID names 0x12, native capture 0x13, shared capture 0x14, EDID copy 0x15, platform display helpers 0x16–0x18, X11 scale 0x19. Public contexts 0x01 through 0x05. */
 
 RESULT crydp_capture_init(CRYDP_CAPTURE* capture, NUINT capacity) {
     if (!capacity) {

@@ -9,7 +9,7 @@ Provides owned display snapshots, native EDID retrieval, and EDID descriptor and
 **C++ Header:** `crydplib.hpp`  
 **Namespace:** `catalyst::display`  
 **Library:** `crydp`  
-**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); ATHIDLIB (CatalystUI Aether, Linux only)
+**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); CATCVLIB (X11 backend only); ATHIDLIB (CatalystUI Aether, Linux only)
 
 ## Usage Notes
 
@@ -23,9 +23,11 @@ A partial warning returns a usable snapshot: unavailable numeric properties are 
 | --- | --- | --- |
 | Windows | Win32 monitor enumeration and current display settings. Scale via Shcore when available; raw DPI only for per-monitor-aware processes. | HMONITOR, SetupAPI and monitor registry data. |
 | macOS | AppKit and CoreGraphics, on the main thread. Physical size estimates independent of EDID; suspected 72 DPI fallback dimensions are rejected. | CGDirectDisplayID, matching IOKit display records by vendor, model and available serial. |
-| Linux / X11 | XRandR 1.3+, when enabled at build time; A positive, finite ASCII decimal Xft DPI resource (optionally scientific notation) / 96 provides the scaling estimate when available; malformed or out-of-range resources leave scaling unavailable. | Raw EDID operation reads a DRM connector's `edid` attribute; snapshots use the RandR output's EDID property. |
+| Linux / X11 | XRandR 1.3+, when enabled at build time; a positive, finite, normal ASCII decimal Xft DPI resource (optionally scientific notation) / 96 provides the scaling estimate when available; malformed or out-of-range resources leave scaling unavailable. | Raw EDID operation reads a DRM connector's `edid` attribute; snapshots use the RandR output's EDID property. |
 | Linux / Wayland | Not implemented; ATHIDLIB identifies Wayland even when an XWayland endpoint is also advertised. | DRM connector path, independently of the windowing session. |
 | Other targets | Not implemented. | Not implemented. |
+
+On X11, CATCVLIB converts the DPI resource using invariant decimal syntax and correctly rounded binary64. Leading ASCII whitespace and trailing spaces, tabs, or newlines are accepted. Only trailing whitespace requires a temporary terminated copy; allocation, release, and unavailable conversion capability failures are reported rather than treated as malformed DPI.
 
 On Linux, `athid_system_get_display_server()` determines the capture backend without verifying connectivity. A headless or unidentified session reports `ERROR_NOT_FOUND`; other unsupported servers report `ERROR_SYSTEM_NOT_SUPPORTED`. A recognized X11 session without a compiled X11 backend, or a Wayland session, reports `ERROR_NOT_IMPLEMENTED`.
 

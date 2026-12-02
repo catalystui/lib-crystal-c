@@ -51,7 +51,7 @@ The shared presets define target-specific compiler and platform configurations. 
 cmake --preset aclang17-darwin24.6-arm64
 ```
 
-CRYDPLIB provides display snapshots and EDID operations. Linux builds additionally consume Aether's ATHIDLIB for display-server identification. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
+CRYDPLIB provides display snapshots and EDID operations. Linux builds additionally consume Aether's ATHIDLIB for display-server identification and Core's CATCVLIB when X11 capture is enabled. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
 
 ## AI-Assisted Development
 
