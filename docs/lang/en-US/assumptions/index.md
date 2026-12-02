@@ -28,7 +28,7 @@ Memory extents and counts use `CATALYST_NUINT`. Text uses the corresponding Core
 
 ### Contract Validation
 
-The caller establishes valid readable and writable extents, non-overlapping storage where required, termination, object lifetimes, and external synchronization. Borrowed snapshot storage is read-only and remains live until released through the corresponding Crystal operation. A caller must not use a pointer after release or release a member of a captured collection individually.
+The caller establishes valid readable and writable extents, non-overlapping storage where required, termination, object lifetimes, and external synchronization. Borrowed snapshot storage is read-only and remains live until released through the corresponding Crystal operation. A caller must not use a pointer after release or release a member of a captured collection individually. Display collections use Core Arrays; Crystal owns their nested text and must release it through its own operation.
 
 ### Operational Validation
 

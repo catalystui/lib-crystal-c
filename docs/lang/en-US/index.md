@@ -98,7 +98,7 @@ On Linux, ATHIDLIB selects the display server at runtime. X11 capture requires X
 
 ### Verification
 
-Standalone builds enable `CATALYST_CRYSTAL_BUILD_TESTS` by default. Nested builds can enable it explicitly. The build produces `test_crydplib` in the target's runtime output directory. Run it from that directory (on Windows use the `.exe` extension):
+Standalone builds enable `CATALYST_CRYSTAL_BUILD_TESTS` by default. Nested builds can enable it explicitly. The build produces `test_crydplib` in the target's runtime output directory. It verifies display Array metadata, contiguous access, independent snapshots, release and reuse, and native EDID operations. Run it from that directory (on Windows use the `.exe` extension):
 
 ```powershell
 ./test_crydplib

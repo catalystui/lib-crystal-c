@@ -162,7 +162,7 @@ Capture all currently available displays into a Core Array of `CRYDPLIB_DISPLAY`
 
 **Parameters:**
 
-`displays` — Writable, unused Array storage; do not overwrite an unreleased collection. Read `length` for the number of records and borrow `data` as a `const CRYDPLIB_DISPLAY*`.
+`displays` — Writable, unused Array storage; do not overwrite an unreleased collection. Read `length` for the number of records and borrow `data` as a `const CRYDPLIB_DISPLAY*`. The Array owns the capture and must not be copied as another owning Array.
 
 **C++ equivalent:** `catalyst::display::displays_get`.
 
@@ -191,11 +191,28 @@ Capture all currently available displays into a Core Array of `CRYDPLIB_DISPLAY`
 | `0x83010205` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Unpaired low surrogate |
 | `0x83010207` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Invalid surrogate pair |
 | `0xSS0102A0` | Error | Windows: capture and Shcore release both failed | I/O error; SS is one of 82, 83, 84, 89, 90, 91, A0 as applicable |
-| `0x82010284` | `ERROR_INVALID_STATE` | Allocation resize: dual cleanup failure | Other failure status (access denied) |
-| `0x84010282` | `ERROR_ACCESS_DENIED` | Allocation resize: dual cleanup failure | Other failure status (invalid state) |
 | `0x01010300` | `SUCCESS_NOOP` | Empty or absent snapshot | — |
 | `0x00010400` | `SUCCESS` | Publish complete snapshot | — |
 | `0x41010400` | `WARNING_PARTIAL` | Publish partial snapshot | — |
+
+**Example:**
+
+```c
+CATRLLIB_ARRAY displays;
+const CRYDPLIB_DISPLAY* records;
+CATALYST_NUINT i;
+CATALYST_RESULT result;
+
+result = crydp_displays_get(&displays);
+if (CATALYST_STATUS_CODE_IS_SUCCESS(result.status) || CATALYST_STATUS_CODE_IS_WARNING(result.status)) {
+    records = (const CRYDPLIB_DISPLAY*) displays.data;
+    for (i = 0; i < displays.length; ++i) {
+        /* Read records[i]. */
+    }
+}
+result = crydp_displays_free(&displays);
+/* On release failure, retain displays for cleanup retry only. */
+```
 
 **See Also:** [crydp_displays_free](#crydp_displays_free), [crydp_display_get_primary](#crydp_display_get_primary)
 
@@ -205,7 +222,7 @@ Capture all currently available displays into a Core Array of `CRYDPLIB_DISPLAY`
 CATALYST_RESULT crydp_displays_free(CATRLLIB_ARRAY* displays);
 ```
 
-Release a captured Array and all its strings. A null Array pointer or an initialized empty Array with no allocation is a successful no-op. On success all borrowed pointers become invalid and Core resets `data`, `length` and `capacity`, retaining element size. On failure some strings may already have been released; retain the Array for cleanup retry only.
+Release a captured Array and all its strings. A null Array pointer or an initialized empty Array with no allocation is a successful no-op. On success all borrowed pointers become invalid and Core resets `data`, `length` and `capacity`, retaining element size. The same Array storage can then receive another capture. Releasing it again is a no-op. On failure some strings may already have been released; retain the Array for cleanup retry only.
 
 **Parameters:**
 
@@ -267,8 +284,6 @@ Capture the designated primary display independently of any existing snapshot. S
 | `0x83030205` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Unpaired low surrogate |
 | `0x83030207` | `ERROR_MALFORMED_INPUT` | Windows: convert UTF-16 name | Invalid surrogate pair |
 | `0xSS0302A0` | Error | Windows: capture and Shcore release both failed | I/O error; SS is one of 82, 83, 84, 89, 90, 91, A0 as applicable |
-| `0x82030284` | `ERROR_INVALID_STATE` | Allocation resize: dual cleanup failure | Other failure status (access denied) |
-| `0x84030282` | `ERROR_ACCESS_DENIED` | Allocation resize: dual cleanup failure | Other failure status (invalid state) |
 | `0x01030300` | `SUCCESS_NOOP` | Empty or absent snapshot | — |
 | `0x00030400` | `SUCCESS` | Publish complete snapshot | — |
 | `0x41030400` | `WARNING_PARTIAL` | Publish partial snapshot | — |

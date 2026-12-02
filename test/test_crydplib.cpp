@@ -258,9 +258,27 @@ static bool valid_capture(CATALYST_RESULT result, CATALYST_CONTEXT_CODE context,
         return result.operation == 0x03 && result.detail == 0 && displays == 0 && count == 0;
     }
     if (CATALYST_STATUS_CODE_IS_ERROR(result.status) || CATALYST_STATUS_CODE_IS_FATAL(result.status)) {
-        return (result.operation == 0x02 || (result.operation == 0x01 && result.status == CATALYST_STATUS_CODE_FATAL && result.detail == 0)) && displays == 0 && count == 0;
+        return (result.operation == 0x02 || (result.operation == 0x01 && CATALYST_STATUS_CODE_IS_FATAL(result.status) && (result.detail == CATALYST_STATUS_CODE_ERROR_INVALID_STATE || result.detail == CATALYST_STATUS_CODE_ERROR_ACCESS_DENIED))) && displays == 0 && count == 0;
     }
     return false;
+}
+
+static bool empty_array(const CATRLLIB_ARRAY* displays) {
+    return displays->data == 0 && displays->length == 0 && displays->capacity == 0 && displays->size == sizeof(CRYDPLIB_DISPLAY);
+}
+
+static bool valid_array_capture(CATALYST_RESULT result, const CATRLLIB_ARRAY* displays) {
+    if (displays->size != sizeof(CRYDPLIB_DISPLAY) || displays->length > displays->capacity) {
+        return false;
+    }
+    if (!valid_capture(result, 0x01, (const CRYDPLIB_DISPLAY*) displays->data, displays->length)) {
+        return false;
+    }
+    return displays->length != 0 || empty_array(displays);
+}
+
+static bool valid_release(CATALYST_RESULT result, CATALYST_CONTEXT_CODE context, bool allocated) {
+    return result.context == context && result.detail == 0 && (allocated ? result.status == CATALYST_STATUS_CODE_SUCCESS && result.operation == 0x01 : result.status == CATALYST_STATUS_CODE_SUCCESS_NOOP && result.operation == 0x02);
 }
 
 static bool capture_unavailable(CATALYST_RESULT result) {
@@ -292,54 +310,63 @@ static void print_display(const CRYDPLIB_DISPLAY* display) {
 
 static void test_displays() {
     std::printf("\nDisplay snapshots\n");
-    const CRYDPLIB_DISPLAY* displays = 0;
-    CATALYST_NUINT count = 0;
-    CATALYST_RESULT result = crydp_displays_get(&displays, &count);
-    bool ok = valid_capture(result, 0x01, displays, count);
-    check(ok, "C display collection result and output contract");
+    CATRLLIB_ARRAY collection;
+    CATALYST_RESULT result = crydp_displays_get(&collection);
+    bool ok = valid_array_capture(result, &collection);
+    check(ok, "C display Array result and output contract");
     if (!ok) {
         return;
     }
+    const CRYDPLIB_DISPLAY* displays = (const CRYDPLIB_DISPLAY*) collection.data;
     bool have_displays = captured(result, "SKIP: display collection unavailable");
     bool valid = true;
     if (have_displays) {
         print_result("Display collection result", result);
-        for (CATALYST_NUINT i = 0; i < count; ++i) {
-            if (!valid_display(displays + i)) {
+        for (CATALYST_NUINT i = 0; i < collection.length; ++i) {
+            const CRYDPLIB_DISPLAY* display = (const CRYDPLIB_DISPLAY*) catrl_array_get(&collection, i);
+            if (display != displays + i || !valid_display(display)) {
                 valid = false;
             } else {
-                print_display(displays + i);
+                print_display(display);
             }
         }
-        check(valid, "display collection properties");
+        check(valid, "display Array properties and contiguous element access");
     }
 
     // A second capture must not overwrite the first capture's storage.
+    unsigned char original[sizeof(CRYDPLIB_DISPLAY)];
+    std::string descriptor, manufacturer;
     if (have_displays && valid) {
-        unsigned char original[sizeof(CRYDPLIB_DISPLAY)];
         std::memcpy(original, displays, sizeof(original));
-        const std::string descriptor((const char*) displays->descriptor);
-        const std::string manufacturer(displays->manufacturer ? (const char*) displays->manufacturer : "");
-        const catalyst::display::DISPLAY* second = 0;
-        CATALYST_NUINT second_count = 0;
-        result = catalyst::display::displays_get(&second, &second_count);
-        ok = valid_capture(result, 0x01, second, second_count);
-        check(ok, "C++ display collection result and output contract");
-        if (ok && captured(result, "SKIP: second display capture unavailable")) {
-            check(second != displays, "independent snapshot storage");
-            if (second != displays) {
-                bool second_valid = true;
-                for (CATALYST_NUINT i = 0; i < second_count; ++i) {
-                    if (!valid_display(second + i)) {
-                        second_valid = false;
-                    }
+        descriptor = (const char*) displays->descriptor;
+        manufacturer = displays->manufacturer ? (const char*) displays->manufacturer : "";
+    }
+    catalyst::ARRAY second;
+    result = catalyst::display::displays_get(&second);
+    ok = valid_array_capture(result, &second);
+    check(ok, "C++ display Array result and output contract");
+    if (ok) {
+        bool have_second = captured(result, "SKIP: second display capture unavailable");
+        if (have_second) {
+            const catalyst::display::DISPLAY* records = (const catalyst::display::DISPLAY*) second.data;
+            check(!have_displays || records != displays, "independent snapshot storage");
+            bool second_valid = true;
+            for (CATALYST_NUINT i = 0; i < second.length; ++i) {
+                const catalyst::display::DISPLAY* display = (const catalyst::display::DISPLAY*) catalyst::array_get(&second, i);
+                if (display != records + i || !valid_display(display)) {
+                    second_valid = false;
                 }
-                check(second_valid, "C++ display collection properties");
-                result = catalyst::display::displays_free(second);
-                check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 && result.operation == 0x01 && result.detail == 0, "C++ display collection release");
+            }
+            check(second_valid, "C++ display Array properties and contiguous element access");
+        }
+
+        if (!have_second || !have_displays || second.data != collection.data) {
+            result = catalyst::display::displays_free(&second);
+            check(valid_release(result, 0x02, have_second) && empty_array(&second), "C++ display Array release and reset");
+            if (have_displays && valid) {
+                check(std::memcmp(original, displays, sizeof(original)) == 0 && descriptor == (const char*) displays->descriptor && manufacturer == (displays->manufacturer ? (const char*) displays->manufacturer : ""), "original snapshot survives independent capture and release");
             }
         }
-        check(std::memcmp(original, displays, sizeof(original)) == 0 && descriptor == (const char*) displays->descriptor && manufacturer == (displays->manufacturer ? (const char*) displays->manufacturer : ""), "original snapshot survives independent capture and release");
     }
 
     // Check primary capture through both interfaces without assuming a primary
@@ -349,25 +376,45 @@ static void test_displays() {
         result = i ? (CATALYST_RESULT) catalyst::display::display_get_primary(&primary) : crydp_display_get_primary(&primary);
         ok = valid_capture(result, 0x03, primary, primary ? 1 : 0);
         check(ok, i ? "C++ primary capture contract" : "C primary capture contract");
-        if (!ok || !captured(result, "SKIP: primary display unavailable")) {
+        if (!ok) {
             continue;
         }
-        bool primary_valid = valid_display(primary);
-        check(primary_valid && primary->x == 0.0 && primary->y == 0.0, "primary display properties and origin");
-        if (primary_valid && !i) {
-            std::printf("Primary display:\n");
-            print_display(primary);
-        }
-        if (have_displays) {
-            check(primary != displays, "independent primary snapshot storage");
+        bool have_primary = captured(result, "SKIP: primary display unavailable");
+        if (have_primary) {
+            bool primary_valid = valid_display(primary);
+            check(primary_valid && primary->x == 0.0 && primary->y == 0.0, "primary display properties and origin");
+            if (primary_valid && !i) {
+                std::printf("Primary display:\n");
+                print_display(primary);
+            }
+            if (have_displays) {
+                check(primary != displays, "independent primary snapshot storage");
+                if (primary == displays) {
+                    continue;
+                }
+            }
         }
         result = i ? (CATALYST_RESULT) catalyst::display::display_free(primary) : crydp_display_free(primary);
-        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x04 && result.operation == 0x01 && result.detail == 0, i ? "C++ primary release" : "C primary release");
+        check(valid_release(result, 0x04, have_primary), i ? "C++ primary release" : "C primary release");
     }
-    if (have_displays) {
-        result = crydp_displays_free(displays);
-        check(result.status == CATALYST_STATUS_CODE_SUCCESS && result.context == 0x02 && result.operation == 0x01 && result.detail == 0, "C display collection release");
+
+    result = crydp_displays_free(&collection);
+    bool released = valid_release(result, 0x02, have_displays) && empty_array(&collection);
+    check(released, "C display Array release and reset");
+    if (released) {
+        result = crydp_displays_free(&collection);
+        check(valid_release(result, 0x02, false) && empty_array(&collection), "repeat release of empty Array");
+        result = crydp_displays_get(&collection);
+        ok = valid_array_capture(result, &collection);
+        check(ok, "reuse released Array storage");
+        if (ok) {
+            bool reused = captured(result, "SKIP: reused display Array unavailable");
+            result = crydp_displays_free(&collection);
+            check(valid_release(result, 0x02, reused) && empty_array(&collection), "release reused Array");
+        }
     }
+    check(valid_release(crydp_displays_free(0), 0x02, false), "null C display Array release");
+    check(valid_release(catalyst::display::displays_free(0), 0x02, false), "null C++ display Array release");
 }
 
 int main(int argc, char** argv) {
