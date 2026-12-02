@@ -25,6 +25,7 @@ static const WINDOW_FULLSCREEN_MODE WINDOW_FULLSCREEN_MODE_FULLSCREEN = CRYWNLIB
 static const UINT WINDOW_DEFAULT_WIDTH = CRYWNLIB_WINDOW_DEFAULT_WIDTH;
 static const UINT WINDOW_DEFAULT_HEIGHT = CRYWNLIB_WINDOW_DEFAULT_HEIGHT;
 static const UTF8 WINDOW_DEFAULT_TITLE = (UTF8) CRYWNLIB_WINDOW_DEFAULT_TITLE;
+static const NUINT WINDOW_DEFAULT_DISPATCHER_CAPACITY = CRYWNLIB_WINDOW_DEFAULT_DISPATCHER_CAPACITY;
 
 /** An icon for a window, represented by RGBA pixels. */
 typedef ::CRYWNLIB_WINDOW_ICON WINDOW_ICON;
@@ -35,33 +36,62 @@ typedef ::CRYWNLIB_WINDOW_OPTIONS WINDOW_OPTIONS;
  * C++ API :: WINDOW EVENTS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Events owned by a window. */
-typedef ::CRYWNLIB_WINDOW_EVENTS WINDOW_EVENTS;
+/** Identifies an event owned by a window. */
+typedef ::CRYWNLIB_WINDOW_EVENT WINDOW_EVENT;
+
+static const WINDOW_EVENT WINDOW_EVENT_ERRORED = CRYWNLIB_WINDOW_EVENT_ERRORED;
+static const WINDOW_EVENT WINDOW_EVENT_CREATED = CRYWNLIB_WINDOW_EVENT_CREATED;
+static const WINDOW_EVENT WINDOW_EVENT_REPOSITIONED = CRYWNLIB_WINDOW_EVENT_REPOSITIONED;
+static const WINDOW_EVENT WINDOW_EVENT_RESIZED = CRYWNLIB_WINDOW_EVENT_RESIZED;
+static const WINDOW_EVENT WINDOW_EVENT_REFRESH = CRYWNLIB_WINDOW_EVENT_REFRESH;
+static const WINDOW_EVENT WINDOW_EVENT_REDRAW = CRYWNLIB_WINDOW_EVENT_REDRAW;
+static const WINDOW_EVENT WINDOW_EVENT_FOCUSED = CRYWNLIB_WINDOW_EVENT_FOCUSED;
+static const WINDOW_EVENT WINDOW_EVENT_UNFOCUSED = CRYWNLIB_WINDOW_EVENT_UNFOCUSED;
+static const WINDOW_EVENT WINDOW_EVENT_MINIMIZED = CRYWNLIB_WINDOW_EVENT_MINIMIZED;
+static const WINDOW_EVENT WINDOW_EVENT_MAXIMIZED = CRYWNLIB_WINDOW_EVENT_MAXIMIZED;
+static const WINDOW_EVENT WINDOW_EVENT_RESTORED = CRYWNLIB_WINDOW_EVENT_RESTORED;
+static const WINDOW_EVENT WINDOW_EVENT_SHOWN = CRYWNLIB_WINDOW_EVENT_SHOWN;
+static const WINDOW_EVENT WINDOW_EVENT_HIDDEN = CRYWNLIB_WINDOW_EVENT_HIDDEN;
+static const WINDOW_EVENT WINDOW_EVENT_CLOSING = CRYWNLIB_WINDOW_EVENT_CLOSING;
+static const WINDOW_EVENT WINDOW_EVENT_DISPOSING = CRYWNLIB_WINDOW_EVENT_DISPOSING;
+static const WINDOW_EVENT WINDOW_EVENT_CLOSED = CRYWNLIB_WINDOW_EVENT_CLOSED;
+static const WINDOW_EVENT WINDOW_EVENT_INTERACTED = CRYWNLIB_WINDOW_EVENT_INTERACTED;
 /** Arguments passed to errored subscribers. */
 typedef ::CRYWNLIB_WINDOW_ERROR_ARGS WINDOW_ERROR_ARGS;
 /** Arguments passed to closing subscribers. */
 typedef ::CRYWNLIB_WINDOW_CLOSING_ARGS WINDOW_CLOSING_ARGS;
 
 /* -------------------------------------------------------------------------------------------------
+ * C++ API :: WINDOW PROPERTY READERS
+ * ------------------------------------------------------------------------------------------------- */
+
+/** Receives a window-owned title within a scoped callback. */
+typedef ::CRYWNLIB_WINDOW_TITLE_READER WINDOW_TITLE_READER;
+/** Receives window-owned native handles within a scoped callback. */
+typedef ::CRYWNLIB_WINDOW_NATIVE_HANDLES_READER WINDOW_NATIVE_HANDLES_READER;
+/** Receives a window-owned display snapshot within a scoped callback. */
+typedef ::CRYWNLIB_WINDOW_DISPLAY_READER WINDOW_DISPLAY_READER;
+
+/* -------------------------------------------------------------------------------------------------
  * C++ API :: LIFETIME OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Initialize writable options with defaults; dispatcher is initially null. */
+/** Initialize writable options with defaults, selecting a window-owned dispatcher. */
 inline void window_options_init(WINDOW_OPTIONS* options) {
     ::crywn_window_options_init(options);
 }
 
-/** Allocate a logical window and its events from a live dispatcher, copying title and icons; failure outputs null unless cleanup fails (free only). */
+/** Allocate a logical window and its resources, using defaults for null options and owning a dispatcher on the calling thread unless one is supplied; failure outputs null unless cleanup fails (free only). */
 inline RESULT window_init(WINDOW** window, const WINDOW_OPTIONS* options) {
     return ::crywn_window_init(window, options);
 }
 
-/** Create the native window and raise created before processing window events; failure permits free only. */
+/** Create the native window on its associated thread and raise created before processing window events; failure permits free only. */
 inline RESULT window_create(WINDOW* window) {
     return ::crywn_window_create(window);
 }
 
-/** Release an initialized, closed or failed window after all borrowers finish; retain the pointer for cleanup retry only on failure. */
+/** Release the window and all owned resources on its associated thread after users finish, forcing native closure if necessary; failure retains the pointer for cleanup retry only. */
 inline RESULT window_free(WINDOW* window) {
     return ::crywn_window_free(window);
 }
@@ -70,23 +100,28 @@ inline RESULT window_free(WINDOW* window) {
  * C++ API :: EVENT OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Borrow events until free and change subscriptions only at quiescence, without independently initializing, invoking, freeing or replacing them. */
-inline WINDOW_EVENTS* window_get_events(WINDOW* window) {
-    return ::crywn_window_get_events(window);
+/** Subscribe an operation and borrowed context to a window-owned event on its associated thread. */
+inline RESULT window_subscribe(WINDOW* window, WINDOW_EVENT event, POINTERX operation, POINTERW context) {
+    return ::crywn_window_subscribe(window, event, operation, context);
+}
+
+/** Unsubscribe the last matching operation and context from a window-owned event, with absence a successful no-op. */
+inline RESULT window_unsubscribe(WINDOW* window, WINDOW_EVENT event, POINTERX operation, POINTERW context) {
+    return ::crywn_window_unsubscribe(window, event, operation, context);
 }
 
 /* -------------------------------------------------------------------------------------------------
  * C++ API :: PROPERTY OPERATIONS
  * ------------------------------------------------------------------------------------------------- */
 
-/** Borrow the associated dispatcher. */
+/** Borrow the associated dispatcher until window release without independently closing or freeing a window-owned dispatcher. */
 inline DISPATCHER* window_get_dispatcher(const WINDOW* window) {
     return ::crywn_window_get_dispatcher(window);
 }
 
-/** Borrow native handles, primary first, until replacement or teardown; outputs null and zero count without a native window. */
-inline void window_get_native_handles(const WINDOW* window, const NINT** handles, NUINT* count) {
-    ::crywn_window_get_native_handles(window, handles, count);
+/** Read window-owned native handles, primary first, within a scoped callback receiving null and zero count without a native window. */
+inline RESULT window_get_native_handles(const WINDOW* window, WINDOW_NATIVE_HANDLES_READER reader, POINTERW context) {
+    return ::crywn_window_get_native_handles(window, reader, context);
 }
 
 /** Retrieve the polling interval: zero is passive, positive values are milliseconds, CATALYST_USHORT_MAX is unlimited. */
@@ -99,14 +134,14 @@ inline RESULT window_set_poll_rate(WINDOW* window, USHORT rate) {
     return ::crywn_window_set_poll_rate(window, rate);
 }
 
-/** Borrow a window-owned display snapshot until retrieval or close without freeing it; absence or failure outputs null. */
-inline RESULT window_get_display(const WINDOW* window, const display::DISPLAY** display) {
-    return ::crywn_window_get_display(window, display);
+/** Read a window-owned display snapshot within a scoped callback receiving null for ordinary absence. */
+inline RESULT window_get_display(const WINDOW* window, WINDOW_DISPLAY_READER reader, POINTERW context) {
+    return ::crywn_window_get_display(window, reader, context);
 }
 
-/** Retrieve a borrowed terminated UTF-8 title, valid until title replacement or free. */
-inline UTF8 window_get_title(const WINDOW* window) {
-    return ::crywn_window_get_title(window);
+/** Read the window-owned terminated UTF-8 title within a scoped callback. */
+inline RESULT window_get_title(const WINDOW* window, WINDOW_TITLE_READER reader, POINTERW context) {
+    return ::crywn_window_get_title(window, reader, context);
 }
 
 /** Set the title from terminated UTF-8; retain no caller-owned title storage. */
@@ -253,7 +288,7 @@ inline RESULT window_exit(WINDOW* window) {
     return ::crywn_window_exit(window);
 }
 
-/** Wait for closure while the owning thread services native events and dispatcher work; do not block its progress from a callback. */
+/** Wait for closure, servicing native events and dispatcher work on the owning thread or waiting for completion on another thread; invalid from callbacks. */
 inline RESULT window_wait(WINDOW* window) {
     return ::crywn_window_wait(window);
 }
