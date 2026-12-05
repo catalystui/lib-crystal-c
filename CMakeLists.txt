@@ -137,6 +137,12 @@ if((TARGET_PLATFORM_WIN32 OR TARGET_PLATFORM_DARWIN OR TARGET_PLATFORM_LINUX) AN
     set(CRYWNLIB_DESKTOP ON)
 endif()
 option(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW "Build the SDL3 desktop window module" ${CRYWNLIB_DESKTOP})
+option(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW "Build the GLFW3 desktop window module" ${CRYWNLIB_DESKTOP})
+option(CATALYST_CRYSTAL_GLFW3_NULL "Use GLFW's headless null platform for verification" OFF)
+if(CATALYST_CRYSTAL_GLFW3_NULL AND NOT CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
+    message(FATAL_ERROR "Crystal's GLFW3 null platform requires the GLFW3 window module.")
+endif()
+
 
 function(configure_crywn_backend BACKEND BACKEND_TARGET)
     add_library(crywnlib_${BACKEND}_shared SHARED)
@@ -180,4 +186,39 @@ if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
     set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
     configure_crywn_backend(sdl3 SDL3::SDL3-static)
+endif()
+
+if(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
+    if(NOT CRYWNLIB_DESKTOP)
+        message(FATAL_ERROR "Crystal's GLFW3 window module currently requires a desktop platform.")
+    endif()
+    include(FetchContent)
+    set(GLFW_LIBRARY_TYPE STATIC)
+    set(GLFW_BUILD_EXAMPLES OFF)
+    set(GLFW_BUILD_TESTS OFF)
+    set(GLFW_BUILD_DOCS OFF)
+    set(GLFW_INSTALL OFF)
+    if(CATALYST_CRYSTAL_GLFW3_NULL)
+        set(GLFW_BUILD_X11 OFF)
+        set(GLFW_BUILD_WAYLAND OFF)
+    endif()
+    FetchContent_Declare(
+        crystal-glfw3
+        GIT_REPOSITORY https://github.com/glfw/glfw.git
+        GIT_TAG 7b6aead9fb88b3623e3b3725ebb42670cbe4c579
+        EXCLUDE_FROM_ALL
+    )
+    FetchContent_MakeAvailable(crystal-glfw3)
+    set_target_properties(glfw PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+    configure_crywn_backend(glfw3 glfw)
+    foreach(KIND shared static)
+        target_compile_definitions(crywnlib_glfw3_${KIND} PRIVATE
+            CRYWNLIB_GLFW3_NULL=$<BOOL:${CATALYST_CRYSTAL_GLFW3_NULL}>
+            CRYWNLIB_GLFW3_X11=$<BOOL:${GLFW_BUILD_X11}>
+            CRYWNLIB_GLFW3_WAYLAND=$<BOOL:${GLFW_BUILD_WAYLAND}>
+        )
+        if(GLFW_BUILD_X11)
+            target_include_directories(crywnlib_glfw3_${KIND} PRIVATE "${X11_X11_INCLUDE_PATH}" "${X11_Xrandr_INCLUDE_PATH}")
+        endif()
+    endforeach()
 endif()

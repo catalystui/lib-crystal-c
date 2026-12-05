@@ -28,7 +28,7 @@
 Crystal implements Layer 2: Window of the CatalystUI model. It exposes portable windowing and system interaction contracts using Core's foundational representations. CRYDPLIB provides display discovery and EDID operations without depending on a windowing toolkit. Rendering and higher-level UI components belong to other layers.
 
 > [!NOTE]
-> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; CRYWNLIB provides an SDL3 desktop window backend. Native Wayland display discovery is not yet implemented. API and ABI stability are not guaranteed.
+> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; CRYWNLIB provides SDL3 and GLFW3 desktop window backends. Native Wayland display discovery is not yet implemented. API and ABI stability are not guaranteed.
 
 ## Libraries
 
@@ -45,9 +45,9 @@ Crystal implements Layer 2: Window of the CatalystUI model. It exposes portable 
 
 **[CRYWNLIB](api-reference/crywnlib/index.md)**
 
-Create, observe, and close desktop windows through the SDL3 backend.
+Create, observe, and close desktop windows through the SDL3 or GLFW3 backend.
 
-Link: `crywn_sdl3`
+Link: `crywn_sdl3` or `crywn_glfw3`
 </div>
 </div>
 
@@ -88,7 +88,7 @@ Alternatively, select an installed Core package for a compatible target, configu
 cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
 ```
 
-The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. CRYDPLIB does not depend on GLFW or SDL. The pinned SDL3 backend builds by default on desktop; disable it with `-DCATALYST_CRYSTAL_BUILD_SDL3_WINDOW=OFF`.
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. CRYDPLIB does not depend on GLFW or SDL. Both pinned backends build by default on desktop. Disable either with `-DCATALYST_CRYSTAL_BUILD_SDL3_WINDOW=OFF` or `-DCATALYST_CRYSTAL_BUILD_GLFW3_WINDOW=OFF`. The variants expose the same API; link exactly one. Linux native builds require the development dependencies of the enabled X11 or Wayland backends.
 
 ### Consuming Crystal
 
@@ -96,6 +96,7 @@ The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to
 | --- | --- | --- |
 | CRYDPLIB | `Catalyst::crydp_static` | `Catalyst::crydp_shared` |
 | CRYWNLIB (SDL3) | `Catalyst::crywn_sdl3_static` | `Catalyst::crywn_sdl3_shared` |
+| CRYWNLIB (GLFW3) | `Catalyst::crywn_glfw3_static` | `Catalyst::crywn_glfw3_shared` |
 
 When Crystal is added as a source dependency, these targets propagate the public include directory, Core's target configuration, and shared-library import definitions. Choose a consistent static or shared dependency chain.
 
