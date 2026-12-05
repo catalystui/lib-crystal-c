@@ -129,3 +129,43 @@ if(CATALYST_CRYSTAL_BUILD_TESTS)
         target_link_libraries(test_crydplib PRIVATE "-framework CoreGraphics")
     endif()
 endif()
+
+# The first window implementation is an opt-in SDL3 desktop backend.
+option(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW "Build the SDL3 desktop window module" OFF)
+if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
+    if(NOT (TARGET_PLATFORM_WIN32 OR TARGET_PLATFORM_DARWIN OR TARGET_PLATFORM_LINUX) OR ANDROID OR IOS)
+        message(FATAL_ERROR "Crystal's SDL3 window module currently requires a desktop platform.")
+    endif()
+    include(FetchContent)
+    set(SDL_TESTS OFF)
+    set(SDL_EXAMPLES OFF)
+    set(SDL_INSTALL OFF)
+    set(SDL_TEST_LIBRARY OFF)
+    set(SDL_SHARED OFF)
+    set(SDL_STATIC ON)
+    FetchContent_Declare(
+        crystal-sdl3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG f00dc919ca35b9756316e86c4777392de442f9b2
+        EXCLUDE_FROM_ALL
+    )
+    FetchContent_MakeAvailable(crystal-sdl3)
+    set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+    target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
+    add_library(crywnlib_shared SHARED)
+    add_library(crywnlib_static STATIC)
+    configure_target(
+        NAME crywn
+        TARGETS crywnlib_shared crywnlib_static
+        SOURCES src/crywnlib.cpp src/crywnlib.internal.hpp src/sdl3/crywnlib.cpp
+    )
+    set_target_properties(crywnlib_shared PROPERTIES CXX_VISIBILITY_PRESET hidden)
+    target_compile_definitions(crywnlib_shared PRIVATE CRYWNLIB_EXPORTS INTERFACE CRYWNLIB_USE_DLL)
+    foreach(KIND shared static)
+        set(TARGET_NAME "crywnlib_${KIND}")
+        target_include_directories(${TARGET_NAME} PUBLIC "${PROJECT_SOURCE_DIR}/include")
+        target_link_libraries(${TARGET_NAME} PUBLIC Catalyst::cattr_${KIND})
+        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::catmm_${KIND} SDL3::SDL3-static)
+        add_library(Catalyst::crywn_${KIND} ALIAS ${TARGET_NAME})
+    endforeach()
+endif()
