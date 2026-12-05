@@ -48,7 +48,7 @@ struct WINDOW_STATE {
 
 struct CRYWNLIB_WINDOW {
     CRYWNLIB_WINDOW_OPTIONS options;
-    mutable MUTEX state_mutex;
+    mutable MONITOR state_monitor;
     WINDOW_STATE state;
     UTF8W title;
     CRYWNLIB_WINDOW_ICON* initial_icons;
@@ -169,16 +169,14 @@ static void window_invoke(CRYWNLIB_WINDOW* window, CRYWNLIB_WINDOW_EVENT event, 
 }
 
 static WINDOW_STATE window_read_state(const CRYWNLIB_WINDOW* window) {
-    /* A live window owns a live mutex; this reader never holds it across calls or callbacks. */
-    RESULT acquired = cattr_mutex_lock(&window->state_mutex);
-    if (!status_code_is_success(acquired.status)) return WINDOW_STATE();
+    cattr_monitor_lock(&window->state_monitor);
     WINDOW_STATE state = window->state;
-    cattr_mutex_unlock(&window->state_mutex);
+    cattr_monitor_unlock(&window->state_monitor);
     return state;
 }
 
 /* Capture native observations on the associated thread, outside the lock. */
-static RESULT window_publish_state(CRYWNLIB_WINDOW* window, BYTE method, BYTE operation) {
+static void window_publish_state(CRYWNLIB_WINDOW* window) {
     WINDOW_STATE state = WINDOW_STATE();
     state.poll_rate = window->options.poll_rate;
     state.fullscreen_mode = window->options.fullscreen_mode;
@@ -190,14 +188,14 @@ static RESULT window_publish_state(CRYWNLIB_WINDOW* window, BYTE method, BYTE op
         state.minimized = crywn_native_is_minimized(window->native);
         state.maximized = crywn_native_is_maximized(window->native);
     }
-    RESULT acquired = cattr_mutex_lock(&window->state_mutex);
-    if (!status_code_is_success(acquired.status)) return RESULT(acquired.status, method, operation, acquired.detail);
+    cattr_monitor_lock(&window->state_monitor);
+    BOOL closed = state.closed && !window->state.closed ? TRUE : FALSE;
     window->state = state;
-    RESULT released = cattr_mutex_unlock(&window->state_mutex);
-    return RESULT(released.status, method, (BYTE) (operation + 1), released.detail);
+    if (closed) cattr_monitor_notify_all(&window->state_monitor);
+    cattr_monitor_unlock(&window->state_monitor);
 }
 
-static RESULT window_destroy(CRYWNLIB_WINDOW* window, BYTE method, BYTE operation) {
+static void window_destroy(CRYWNLIB_WINDOW* window) {
     window_invoke(window, CRYWNLIB_WINDOW_EVENT_DISPOSING, window);
     CRYWNLIB_WINDOW** link = &windows;
     while (*link != window) link = &(*link)->next;
@@ -205,16 +203,12 @@ static RESULT window_destroy(CRYWNLIB_WINDOW* window, BYTE method, BYTE operatio
     crywn_native_destroy(window->native);
     window->native = 0;
     window->closed = TRUE;
-    RESULT published = window_publish_state(window, method, operation);
+    window_publish_state(window);
     window_invoke(window, CRYWNLIB_WINDOW_EVENT_CLOSED, window);
-    return published;
 }
 
 static RESULT window_release(CRYWNLIB_WINDOW* window) {
-    if (window->native != 0) {
-        RESULT destroyed = window_destroy(window, WINDOW_FREE, 0x0E);
-        if (!status_code_is_success(destroyed.status)) return destroyed;
-    }
+    if (window->native != 0) window_destroy(window);
     window->releasing = TRUE;
     for (BYTE index = 0; index <= CRYWNLIB_WINDOW_EVENT_CLOSED; ++index) {
         RESULT event = cattr_event_free(&window->events[index]);
@@ -256,8 +250,8 @@ static RESULT window_release(CRYWNLIB_WINDOW* window) {
         if (!status_code_is_success(title.status)) return RESULT(title.status, WINDOW_FREE, 0x09, title.detail);
         window->title = 0;
     }
-    RESULT mutex = cattr_mutex_free(&window->state_mutex);
-    if (!status_code_is_success(mutex.status)) return RESULT(mutex.status, WINDOW_FREE, 0x10, mutex.detail);
+    RESULT monitor = cattr_monitor_free(&window->state_monitor);
+    if (!status_code_is_success(monitor.status)) return RESULT(monitor.status, WINDOW_FREE, 0x10, monitor.detail);
     RESULT memory = catmm_free(window);
     if (!status_code_is_success(memory.status)) return RESULT(memory.status, WINDOW_FREE, 0x0A, memory.detail);
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_FREE, 0x0B, 0);
@@ -315,8 +309,8 @@ CATALYST_RESULT crywn_window_init(CRYWNLIB_WINDOW** output, const CRYWNLIB_WINDO
     *window = CRYWNLIB_WINDOW();
     window->options = *options;
     for (BYTE index = 0; index <= CRYWNLIB_WINDOW_EVENT_CLOSED; ++index) cattr_event_init(&window->events[index]);
-    RESULT mutex = cattr_mutex_create(&window->state_mutex);
-    if (!status_code_is_success(mutex.status)) return window_init_failure(output, window, RESULT(mutex.status, WINDOW_INIT, 0x11, mutex.detail));
+    RESULT monitor = cattr_monitor_create(&window->state_monitor);
+    if (!status_code_is_success(monitor.status)) return window_init_failure(output, window, RESULT(monitor.status, WINDOW_INIT, 0x11, monitor.detail));
     window->state.poll_rate = options->poll_rate;
     window->state.fullscreen_mode = options->fullscreen_mode;
     allocation = catmm_alloc(&memory, titleBytes);
@@ -384,13 +378,7 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
             window->failed_create = TRUE;
             return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x06, 0);
         }
-        RESULT published = window_publish_state(window, method, 0x07);
-        if (!status_code_is_success(published.status)) {
-            crywn_native_destroy(window->native);
-            window->native = 0;
-            window->failed_create = TRUE;
-            return published;
-        }
+        window_publish_state(window);
         window->next = windows;
         windows = window;
         window_invoke(window, CRYWNLIB_WINDOW_EVENT_CREATED, window);
@@ -448,8 +436,7 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
     if (method == WINDOW_SET_POLL_RATE) {
         if (window->options.poll_rate == request->poll_rate) return RESULT(STATUS_CODE_SUCCESS_NOOP, method, 0x02, 0);
         window->options.poll_rate = request->poll_rate;
-        RESULT published = window_publish_state(window, method, 0x05);
-        if (!status_code_is_success(published.status)) return published;
+        window_publish_state(window);
         return RESULT(STATUS_CODE_SUCCESS, method, 0x04, 0);
     }
     if (method == WINDOW_WAIT) {
@@ -515,48 +502,38 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
             if (request->requested_height > (UINT) CATALYST_INT_MAX) return RESULT(STATUS_CODE_ERROR_INVALID_ARGUMENT, method, 0x06, 4);
             if (!crywn_native_set_fullscreen(window->native, request->fullscreen_mode, request->display, request->requested_width, request->requested_height)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x07, 0);
             window->options.fullscreen_mode = request->fullscreen_mode;
-            RESULT published = window_publish_state(window, method, 0x09);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x08, 0);
         }
         case WINDOW_SET_ICONS:
             if (!window_icons_valid(request->icons, request->icon_count)) return RESULT(STATUS_CODE_ERROR_INVALID_ARGUMENT, method, 0x04, 1);
             if (!crywn_native_set_icons(window->native, request->icons, request->icon_count)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x05, 0);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x06, 0);
-        case WINDOW_REQUEST_FOCUS: {
+        case WINDOW_REQUEST_FOCUS:
             if (!crywn_native_request_focus(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
-            RESULT published = window_publish_state(window, method, 0x06);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
-        }
         case WINDOW_REQUEST_ATTENTION:
             if (!crywn_native_request_attention(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
-        case WINDOW_MINIMIZE: {
+        case WINDOW_MINIMIZE:
             if (!crywn_native_minimize(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
-            RESULT published = window_publish_state(window, method, 0x06);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
-        }
-        case WINDOW_MAXIMIZE: {
+        case WINDOW_MAXIMIZE:
             if (!crywn_native_maximize(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
-            RESULT published = window_publish_state(window, method, 0x06);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
-        }
-        case WINDOW_RESTORE: {
+        case WINDOW_RESTORE:
             if (!crywn_native_restore(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
-            RESULT published = window_publish_state(window, method, 0x06);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
-        }
         case WINDOW_SHOW:
         case WINDOW_HIDE: {
             BOOL visible = method == WINDOW_SHOW ? TRUE : FALSE;
             if (crywn_native_is_visible(window->native) == visible) return RESULT(STATUS_CODE_SUCCESS_NOOP, method, 0x04, 0);
             if (!crywn_native_set_visible(window->native, visible)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, method, 0x05, 0);
-            RESULT published = window_publish_state(window, method, 0x07);
-            if (!status_code_is_success(published.status)) return published;
+            window_publish_state(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x06, 0);
         }
         case WINDOW_CLOSE: {
@@ -565,15 +542,12 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
             arguments.cancel = FALSE;
             window_invoke(window, CRYWNLIB_WINDOW_EVENT_CLOSING, &arguments);
             if (arguments.cancel) return RESULT(STATUS_CODE_SUCCESS_NOOP, method, 0x04, 0);
-            RESULT destroyed = window_destroy(window, method, 0x06);
-            if (!status_code_is_success(destroyed.status)) return destroyed;
+            window_destroy(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
         }
-        case WINDOW_EXIT: {
-            RESULT destroyed = window_destroy(window, method, 0x05);
-            if (!status_code_is_success(destroyed.status)) return destroyed;
+        case WINDOW_EXIT:
+            window_destroy(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x04, 0);
-        }
         default:
             return RESULT(STATUS_CODE_ERROR_INVALID_STATE, method, 0xFE, 0);
     }
@@ -738,14 +712,9 @@ static RESULT window_pump() {
             case CRYWNLIB_NATIVE_EVENT_UNFOCUSED:
             case CRYWNLIB_NATIVE_EVENT_MINIMIZED:
             case CRYWNLIB_NATIVE_EVENT_MAXIMIZED:
-            case CRYWNLIB_NATIVE_EVENT_RESTORED: {
-                RESULT published = window_publish_state(window, WINDOW_WAIT, 0x17);
-                if (!status_code_is_success(published.status)) {
-                    pumping = FALSE;
-                    return published;
-                }
+            case CRYWNLIB_NATIVE_EVENT_RESTORED:
+                window_publish_state(window);
                 break;
-            }
         }
         switch (event) {
             case CRYWNLIB_NATIVE_EVENT_RESIZED:
@@ -895,8 +864,35 @@ CATALYST_RESULT crywn_window_restore(CRYWNLIB_WINDOW* window) {
     return window_submit(&request, window, WINDOW_RESTORE);
 }
 
+static BOOL window_closed(POINTERW arguments) {
+    return ((const WINDOW_STATE*) arguments)->closed;
+}
+
+static RESULT window_wait_other_thread(CRYWNLIB_WINDOW* window) {
+    cattr_monitor_lock(&window->state_monitor);
+    if (window->state.closed) {
+        cattr_monitor_unlock(&window->state_monitor);
+        return RESULT(STATUS_CODE_SUCCESS_NOOP, WINDOW_WAIT, 0x0E, 0);
+    }
+    if (!window->state.live) {
+        cattr_monitor_unlock(&window->state_monitor);
+        return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_WAIT, 0x0F, 0);
+    }
+    RESULT wait = cattr_monitor_wait(&window->state_monitor, CATALYST_NUINT_MAX, window_closed, &window->state);
+    cattr_monitor_unlock(&window->state_monitor);
+    if (!status_code_is_success(wait.status)) return RESULT(wait.status, WINDOW_WAIT, 0x10, wait.detail);
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_WAIT, 0x11, 0);
+}
+
 CATALYST_RESULT crywn_window_wait(CRYWNLIB_WINDOW* window) {
-    if (!crywn_native_is_host_thread()) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, WINDOW_WAIT, 0x01, 0);
+    /* Use this live window's captured identity, not the changing backend host list. */
+    THREAD caller;
+    RESULT capture = cattr_thread_current(&caller, &window->process);
+    if (!status_code_is_success(capture.status)) return RESULT(capture.status, WINDOW_WAIT, 0x0C, capture.detail);
+    BOOL associated = cattr_thread_equals(&window->thread, &caller);
+    RESULT release = cattr_thread_free(&caller);
+    if (!status_code_is_success(release.status)) return RESULT(release.status, WINDOW_WAIT, 0x0D, release.detail);
+    if (!associated) return window_wait_other_thread(window);
     WINDOW_REQUEST request;
     request.window = window;
     request.method = WINDOW_WAIT;
