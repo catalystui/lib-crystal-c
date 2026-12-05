@@ -1,19 +1,20 @@
 # CRYWNLIB
 
-The desktop window module implements an opt-in SDL3 backend. Its public ABI does not use SDL types.
+The desktop window module provides optional SDL3 and GLFW3 backends. Its public ABI does not use backend types.
 
 **Headers:** `crywnlib.h`, `crywnlib.hpp`\
 **C++ namespace:** `catalyst::window`\
 **Library:** `crywn`\
-**Dependencies:** CATALYST, CATTRLIB, CATMMLIB, private SDL 3.4.20
+**Dependencies:** CATALYST, CATTRLIB, CATMMLIB, private SDL 3.4.20 or GLFW 3.4
 
 ## Usage Notes
 
-- Enable `CATALYST_CRYSTAL_BUILD_SDL3_WINDOW` in the source build and link `Catalyst::crywn_static` or `Catalyst::crywn_shared`. This increment supports SDL desktop windows only; mobile, GLFW, native handle access, automatic waiting, positioning, and rendering are not part of this interface.
-- Call init, free, and pump on the native host thread. Options select an owned dispatcher on that thread by default or borrow a live dispatcher associated with the same thread. Do not close or free an owned dispatcher yourself. Service dispatcher work with Core polling independently of the nonblocking native pump; cross-thread reporting operations wait for the host to service their request. Never block that host waiting for a thread whose work needs host progress. Crystal owns its SDL event queue, ignores unsupported event kinds and windows, and must not share the SDL video event loop with another consumer.
+- Enable one of `CATALYST_CRYSTAL_BUILD_SDL3_WINDOW` or `CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW` in the source build and link `Catalyst::crywn_static` or `Catalyst::crywn_shared`. These are desktop backends; mobile, native handle access, automatic waiting, positioning, and rendering are not part of this interface. On Linux, GLFW uses its configured X11 and/or Wayland platforms and their build prerequisites. Select `CATALYST_CRYSTAL_GLFW3_NULL` explicitly for headless verification; it cannot create visible desktop windows and is never an automatic fallback.
+- Call init, free, and pump on the native host thread. Options select an owned dispatcher on that thread by default or borrow a live dispatcher associated with the same thread. Do not close or free an owned dispatcher yourself. Service dispatcher work with Core polling independently of the nonblocking native pump; cross-thread reporting operations wait for the host to service their request. Never block that host waiting for a thread whose work needs host progress. Crystal owns the selected backend’s event loop, ignores unsupported event kinds and windows, and must not share the same backend instance with another consumer. GLFW requires the platform main thread; Crystal checks subsequent calls against the thread already bound by a live window object, not against an OS main-thread query.
 - Before free, quiesce users and exclude further access. Subscriber operations use Core's `void (CATMMLIB_POINTERW, CATMMLIB_POINTERW)` convention. A borrowed subscriber context must remain live; duplicate subscriptions invoke in order. Ordinary events receive the window pointer; Closing receives a borrowed `CRYWNLIB_WINDOW_CLOSING_ARGS`. Handlers return normally and do not submit window operations, recursively pump, free, or change subscriptions. Host-thread observers may read current visibility or closed state.
 - The platform determines actual window behavior. A successful resize request does not mean geometry has changed yet; get the observed logical dimensions and monitor Resized. Visibility is distinct from minimization. Until creation and after teardown, visibility and hidden are both false. After teardown the logical window remains live until free.
-- Title input is valid, terminated UTF-8. Init copies the supplied title and SDL takes its own copy when applying a title. A title reader borrows SDL-owned data only for the synchronous call and must not reenter Crystal or retain the pointer.
+- GLFW stages native close and resize callbacks until Crystal pumps events; it observes visibility changes by reading the native window attribute. Multiple changes before a pump may be combined, including a show followed by a hide that leaves visibility unchanged.
+- Title input is valid, terminated UTF-8. Init copies the supplied title and the backend takes its own copy when applying a title. A title reader borrows backend-owned data only for the synchronous call and must not reenter Crystal or retain the pointer.
 
 ## Type summary
 
@@ -148,6 +149,8 @@ Create the native window once; native creation failure permits retry.
 | `0x82020100` | Invalid state | A callback or cleanup is active. | — |
 | `0x82020200` | Invalid state | Already created or closed. | — |
 | `0x8A020300` | Dependency failure | Native video or window creation failed. | — |
+| `0x90020300` | Buffer overflow | Native window identifiers are exhausted. | — |
+| `0xSS0203DD` | Preserved dependency status | Native window state storage could not be allocated or cleaned up. | Preserved dependency detail |
 | `0x00020400` | Success | Native window created. | — |
 | `0xSS02FFDD` | Preserved dependency status | Core Dispatcher submission failed. | Preserved dependency detail |
 
@@ -512,4 +515,5 @@ Consume up to 64 pending native events and return without sleeping. Pump regular
 | `0x820E0200` | Invalid state | A callback or native pump is active. | — |
 | `0x010E0300` | Success, no operation | There are no live native windows. | — |
 | `0xSS0E04DD` | Preserved dependency status | Closing a window from a native request failed. | Preserved dependency detail |
+| `0x8A0E0600` | Dependency failure | The native event pump failed. | — |
 | `0x000E0500` | Success | Native event batch serviced. | — |

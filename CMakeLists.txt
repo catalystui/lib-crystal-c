@@ -130,42 +130,75 @@ if(CATALYST_CRYSTAL_BUILD_TESTS)
     endif()
 endif()
 
-# The first window implementation is an opt-in SDL3 desktop backend.
+# Select exactly one private desktop window backend, or build neither.
 option(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW "Build the SDL3 desktop window module" OFF)
-if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
+option(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW "Build the GLFW3 desktop window module" OFF)
+option(CATALYST_CRYSTAL_GLFW3_NULL "Use GLFW's headless null platform for verification" OFF)
+if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW AND CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
+    message(FATAL_ERROR "Crystal can build only one window backend at a time.")
+endif()
+if(CATALYST_CRYSTAL_GLFW3_NULL AND NOT CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
+    message(FATAL_ERROR "Crystal's GLFW3 null platform requires the GLFW3 window module.")
+endif()
+if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW OR CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
     if(NOT (TARGET_PLATFORM_WIN32 OR TARGET_PLATFORM_DARWIN OR TARGET_PLATFORM_LINUX) OR ANDROID OR IOS)
-        message(FATAL_ERROR "Crystal's SDL3 window module currently requires a desktop platform.")
+        message(FATAL_ERROR "Crystal's window module currently requires a desktop platform.")
     endif()
     include(FetchContent)
-    set(SDL_TESTS OFF)
-    set(SDL_EXAMPLES OFF)
-    set(SDL_INSTALL OFF)
-    set(SDL_TEST_LIBRARY OFF)
-    set(SDL_SHARED OFF)
-    set(SDL_STATIC ON)
-    FetchContent_Declare(
-        crystal-sdl3
-        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-        GIT_TAG f00dc919ca35b9756316e86c4777392de442f9b2
-        EXCLUDE_FROM_ALL
-    )
-    FetchContent_MakeAvailable(crystal-sdl3)
-    set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
-    target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
+    if(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
+        set(GLFW_LIBRARY_TYPE STATIC)
+        set(GLFW_BUILD_EXAMPLES OFF)
+        set(GLFW_BUILD_TESTS OFF)
+        set(GLFW_BUILD_DOCS OFF)
+        set(GLFW_INSTALL OFF)
+        if(CATALYST_CRYSTAL_GLFW3_NULL)
+            set(GLFW_BUILD_X11 OFF)
+            set(GLFW_BUILD_WAYLAND OFF)
+        endif()
+        FetchContent_Declare(
+            crystal-glfw3
+            GIT_REPOSITORY https://github.com/glfw/glfw.git
+            GIT_TAG 7b6aead9fb88b3623e3b3725ebb42670cbe4c579
+            EXCLUDE_FROM_ALL
+        )
+        FetchContent_MakeAvailable(crystal-glfw3)
+        set_target_properties(glfw PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+        set(CRYWNLIB_BACKEND glfw)
+        set(CRYWNLIB_BACKEND_SOURCE src/glfw3/crywnlib.cpp)
+    else()
+        set(SDL_TESTS OFF)
+        set(SDL_EXAMPLES OFF)
+        set(SDL_INSTALL OFF)
+        set(SDL_TEST_LIBRARY OFF)
+        set(SDL_SHARED OFF)
+        set(SDL_STATIC ON)
+        FetchContent_Declare(
+            crystal-sdl3
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+            GIT_TAG f00dc919ca35b9756316e86c4777392de442f9b2
+            EXCLUDE_FROM_ALL
+        )
+        FetchContent_MakeAvailable(crystal-sdl3)
+        set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+        target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
+        set(CRYWNLIB_BACKEND SDL3::SDL3-static)
+        set(CRYWNLIB_BACKEND_SOURCE src/sdl3/crywnlib.cpp)
+    endif()
     add_library(crywnlib_shared SHARED)
     add_library(crywnlib_static STATIC)
     configure_target(
         NAME crywn
         TARGETS crywnlib_shared crywnlib_static
-        SOURCES src/crywnlib.cpp src/crywnlib.internal.hpp src/sdl3/crywnlib.cpp
+        SOURCES src/crywnlib.cpp src/crywnlib.internal.hpp ${CRYWNLIB_BACKEND_SOURCE}
     )
     set_target_properties(crywnlib_shared PROPERTIES CXX_VISIBILITY_PRESET hidden)
     target_compile_definitions(crywnlib_shared PRIVATE CRYWNLIB_EXPORTS INTERFACE CRYWNLIB_USE_DLL)
     foreach(KIND shared static)
         set(TARGET_NAME "crywnlib_${KIND}")
         target_include_directories(${TARGET_NAME} PUBLIC "${PROJECT_SOURCE_DIR}/include")
+        target_compile_definitions(${TARGET_NAME} PRIVATE CRYWNLIB_GLFW3_NULL=$<BOOL:${CATALYST_CRYSTAL_GLFW3_NULL}>)
         target_link_libraries(${TARGET_NAME} PUBLIC Catalyst::cattr_${KIND})
-        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::catmm_${KIND} SDL3::SDL3-static)
+        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::catmm_${KIND} ${CRYWNLIB_BACKEND})
         add_library(Catalyst::crywn_${KIND} ALIAS ${TARGET_NAME})
     endforeach()
 endif()

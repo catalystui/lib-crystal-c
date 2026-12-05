@@ -12,15 +12,21 @@ BOOL crywn_native_is_host_thread() {
     return !SDL_WasInit(SDL_INIT_VIDEO) || SDL_IsMainThread() ? TRUE : FALSE;
 }
 
-void crywn_native_bind_host_thread() {
+void crywn_native_bind_host_thread(CRYWNLIB_NATIVE_HOST*, THREAD*) {
     if (host_thread == 0) {
         SDL_SetMainReady();
         host_thread = SDL_GetCurrentThreadID();
     }
 }
 
-BOOL crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id) {
-    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return FALSE;
+void crywn_native_unbind_host_thread(CRYWNLIB_NATIVE_HOST*) {}
+
+BOOL crywn_native_pump() {
+    return TRUE;
+}
+
+RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id) {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, 0x01, 0x01, 0);
     SDL_WindowFlags flags = 0;
     if (options->hidden) flags |= SDL_WINDOW_HIDDEN;
     if (options->resizable) flags |= SDL_WINDOW_RESIZABLE;
@@ -28,16 +34,16 @@ BOOL crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_
     SDL_Window* window = SDL_CreateWindow((const char*) options->title, (int) options->width, (int) options->height, flags);
     if (window == 0) {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
-        return FALSE;
+        return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, 0x01, 0x02, 0);
     }
     *id = (UINT) SDL_GetWindowID(window);
     if (*id == 0) {
         SDL_DestroyWindow(window);
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
-        return FALSE;
+        return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, 0x01, 0x03, 0);
     }
     *native = (CRYWNLIB_NATIVE_WINDOW*) window;
-    return TRUE;
+    return RESULT(STATUS_CODE_SUCCESS, 0x01, 0x04, 0);
 }
 
 void crywn_native_destroy(CRYWNLIB_NATIVE_WINDOW* native) {

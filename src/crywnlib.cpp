@@ -26,10 +26,12 @@ struct CRYWNLIB_WINDOW {
     PROCESS process;
     THREAD thread;
     DISPATCHER dispatcher;
+    CRYWNLIB_NATIVE_HOST host;
     EVENT events[CRYWNLIB_WINDOW_EVENT_CLOSED + 1];
     CRYWNLIB_NATIVE_WINDOW* native;
     CRYWNLIB_WINDOW* next;
     UINT id;
+    BOOL bound_host;
     BOOL captured_process;
     BOOL captured_thread;
     BOOL owned_dispatcher;
@@ -110,6 +112,10 @@ static RESULT window_release(CRYWNLIB_WINDOW* window) {
         if (!status_code_is_success(dispatcher.status)) return RESULT(dispatcher.status, WINDOW_FREE, 0x06, dispatcher.detail);
         window->owned_dispatcher = FALSE;
     }
+    if (window->bound_host) {
+        crywn_native_unbind_host_thread(&window->host);
+        window->bound_host = FALSE;
+    }
     if (window->captured_thread) {
         RESULT thread = cattr_thread_free(&window->thread);
         if (!status_code_is_success(thread.status)) return RESULT(thread.status, WINDOW_FREE, 0x07, thread.detail);
@@ -189,7 +195,8 @@ CATALYST_RESULT crywn_window_init(CRYWNLIB_WINDOW** output, const CRYWNLIB_WINDO
         if (!status_code_is_success(dispatcher.status)) return window_init_failure(output, window, RESULT(dispatcher.status, WINDOW_INIT, 0x09, dispatcher.detail));
         window->options.dispatcher = &window->dispatcher;
     }
-    crywn_native_bind_host_thread();
+    crywn_native_bind_host_thread(&window->host, &window->thread);
+    window->bound_host = TRUE;
     *output = window;
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_INIT, 0x0B, 0);
 }
@@ -200,7 +207,8 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
     if (window->busy || window->releasing) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, method, 0x01, 0);
     if (method == WINDOW_CREATE) {
         if (window->native != 0 || window->closed) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, method, 0x02, 0);
-        if (!crywn_native_create(&window->native, &window->options, &window->id)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, method, 0x03, 0);
+        RESULT created = crywn_native_create(&window->native, &window->options, &window->id);
+        if (!status_code_is_success(created.status)) return RESULT(created.status, method, 0x03, created.detail);
         window->next = windows;
         windows = window;
         window_invoke(window, CRYWNLIB_WINDOW_EVENT_CREATED, window);
@@ -373,6 +381,10 @@ CATALYST_RESULT crywn_window_pump(void) {
     if (pumping || invoking) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_PUMP, 0x02, 0);
     if (windows == 0) return RESULT(STATUS_CODE_SUCCESS_NOOP, WINDOW_PUMP, 0x03, 0);
     pumping = TRUE;
+    if (!crywn_native_pump()) {
+        pumping = FALSE;
+        return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_PUMP, 0x06, 0);
+    }
     UINT id;
     BYTE event;
     for (BYTE count = 0; count < 64 && windows != 0 && crywn_native_poll(&id, &event); ++count) {

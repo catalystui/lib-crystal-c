@@ -5,6 +5,11 @@
 
 struct CRYWNLIB_NATIVE_WINDOW;
 
+struct CRYWNLIB_NATIVE_HOST {
+    catalyst::THREAD* thread;
+    CRYWNLIB_NATIVE_HOST* next;
+};
+
 enum {
     CRYWNLIB_NATIVE_EVENT_NONE,
     CRYWNLIB_NATIVE_EVENT_RESIZED,
@@ -14,8 +19,10 @@ enum {
 };
 
 catalyst::BOOL crywn_native_is_host_thread();
-void crywn_native_bind_host_thread();
-catalyst::BOOL crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id);
+void crywn_native_bind_host_thread(CRYWNLIB_NATIVE_HOST* host, catalyst::THREAD* thread);
+void crywn_native_unbind_host_thread(CRYWNLIB_NATIVE_HOST* host);
+catalyst::BOOL crywn_native_pump();
+catalyst::RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id);
 void crywn_native_destroy(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_set_title(CRYWNLIB_NATIVE_WINDOW* native, catalyst::UTF8 title);
 catalyst::UTF8 crywn_native_get_title(CRYWNLIB_NATIVE_WINDOW* native);
