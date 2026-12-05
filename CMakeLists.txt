@@ -17,7 +17,7 @@ endif()
 # Reuse a parent's Core targets or resolve the same dependency used by Aether.
 option(CATALYST_CRYSTAL_USE_INSTALLED_CORE "Consume an installed catalyst-core package" OFF)
 # Core CATTRLIB synchronization draft (lib-core-c PR #3).
-set(CATALYST_CORE_REVISION "e4c3be3e403a6c4b088b0a791211e18849d00515" CACHE STRING "Core source revision")
+set(CATALYST_CORE_REVISION "v1.0.0-beta.6" CACHE STRING "Core source revision")
 if(NOT TARGET Catalyst::catalyst)
     if(CATALYST_CRYSTAL_USE_INSTALLED_CORE)
         find_package(catalyst-core 1.0.0 EXACT CONFIG REQUIRED GLOBAL)
