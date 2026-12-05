@@ -25,7 +25,7 @@ Crystal is focused on windowing, not rendering or higher-level UI components. It
 ## Development Status
 
 > [!NOTE]
-> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; CRYWNLIB provides an opt-in SDL3 desktop window lifecycle. Native Wayland display discovery is not yet implemented. API and ABI stability are not guaranteed.
+> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; CRYWNLIB provides an SDL3 desktop window backend. Native Wayland display discovery is not yet implemented. API and ABI stability are not guaranteed.
 
 ## Getting Started
 
@@ -51,7 +51,7 @@ The shared presets define target-specific compiler and platform configurations. 
 cmake --preset aclang17-darwin24.6-arm64
 ```
 
-CRYDPLIB provides display snapshots and EDID operations. Enable CRYWNLIB with `-DCATALYST_CRYSTAL_BUILD_SDL3_WINDOW=ON` for desktop window creation, observation, and closure using SDL3. Linux builds additionally consume Aether's ATHIDLIB for display-server identification and Core's CATCVLIB when X11 capture is enabled. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
+CRYDPLIB provides display snapshots and EDID operations. The CRYWNLIB SDL3 backend builds by default on desktop; disable it with `-DCATALYST_CRYSTAL_BUILD_SDL3_WINDOW=OFF`. Link `Catalyst::crywn_sdl3_static` or `Catalyst::crywn_sdl3_shared`. Linux builds additionally consume Aether's ATHIDLIB for display-server identification and Core's CATCVLIB when X11 capture is enabled. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
 
 ## AI-Assisted Development
 

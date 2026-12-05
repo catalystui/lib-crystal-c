@@ -1,21 +1,42 @@
 #ifndef CRYWNLIB_INTERNAL_HPP
 #define CRYWNLIB_INTERNAL_HPP
-#include "crywnlib.h"
+#if defined(CRYWNLIB_EXPORTS) && !defined(_WIN32) && !defined(__CYGWIN__) && (defined(__GNUC__) || defined(__clang__))
+    #pragma GCC visibility push(default)
+    #include "crywnlib.h"
+    #pragma GCC visibility pop
+#else
+    #include "crywnlib.h"
+#endif
 #include "cattrlib.hpp"
 
 struct CRYWNLIB_NATIVE_WINDOW;
+
+struct CRYWNLIB_NATIVE_HOST {
+    catalyst::THREAD* thread;
+    CRYWNLIB_NATIVE_HOST* next;
+};
 
 enum {
     CRYWNLIB_NATIVE_EVENT_NONE,
     CRYWNLIB_NATIVE_EVENT_RESIZED,
     CRYWNLIB_NATIVE_EVENT_SHOWN,
     CRYWNLIB_NATIVE_EVENT_HIDDEN,
+    CRYWNLIB_NATIVE_EVENT_REPOSITIONED,
+    CRYWNLIB_NATIVE_EVENT_REFRESH,
+    CRYWNLIB_NATIVE_EVENT_REDRAW,
+    CRYWNLIB_NATIVE_EVENT_FOCUSED,
+    CRYWNLIB_NATIVE_EVENT_UNFOCUSED,
+    CRYWNLIB_NATIVE_EVENT_MINIMIZED,
+    CRYWNLIB_NATIVE_EVENT_MAXIMIZED,
+    CRYWNLIB_NATIVE_EVENT_RESTORED,
     CRYWNLIB_NATIVE_EVENT_CLOSE
 };
 
 catalyst::BOOL crywn_native_is_host_thread();
-void crywn_native_bind_host_thread();
-catalyst::BOOL crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id);
+void crywn_native_bind_host_thread(CRYWNLIB_NATIVE_HOST* host, catalyst::THREAD* thread);
+void crywn_native_unbind_host_thread(CRYWNLIB_NATIVE_HOST* host);
+catalyst::BOOL crywn_native_pump();
+catalyst::RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id);
 void crywn_native_destroy(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_set_title(CRYWNLIB_NATIVE_WINDOW* native, catalyst::UTF8 title);
 catalyst::UTF8 crywn_native_get_title(CRYWNLIB_NATIVE_WINDOW* native);
@@ -24,5 +45,21 @@ catalyst::BOOL crywn_native_set_size(CRYWNLIB_NATIVE_WINDOW* native, catalyst::U
 catalyst::BOOL crywn_native_set_visible(CRYWNLIB_NATIVE_WINDOW* native, catalyst::BOOL visible);
 catalyst::BOOL crywn_native_is_visible(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_poll(catalyst::UINT* id, catalyst::BYTE* event);
+
+catalyst::BOOL crywn_native_get_position(CRYWNLIB_NATIVE_WINDOW* native, catalyst::DOUBLE* x, catalyst::DOUBLE* y);
+catalyst::BOOL crywn_native_set_position(CRYWNLIB_NATIVE_WINDOW* native, catalyst::DOUBLE x, catalyst::DOUBLE y);
+catalyst::BOOL crywn_native_set_size_limits(CRYWNLIB_NATIVE_WINDOW* native, catalyst::UINT min_width, catalyst::UINT min_height, catalyst::UINT max_width, catalyst::UINT max_height);
+catalyst::BOOL crywn_native_set_fullscreen(CRYWNLIB_NATIVE_WINDOW* native, CRYWNLIB_WINDOW_FULLSCREEN_MODE mode, const CRYDPLIB_DISPLAY* display, catalyst::UINT width, catalyst::UINT height);
+catalyst::BOOL crywn_native_set_icons(CRYWNLIB_NATIVE_WINDOW* native, const CRYWNLIB_WINDOW_ICON* icons, catalyst::NUINT count);
+catalyst::BOOL crywn_native_request_focus(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_request_attention(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_minimize(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_maximize(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_restore(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_is_focused(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_is_minimized(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_is_maximized(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::NUINT crywn_native_get_handles(CRYWNLIB_NATIVE_WINDOW* native, catalyst::NINT* handles, catalyst::NUINT capacity);
+catalyst::BOOL crywn_native_get_display_geometry(CRYWNLIB_NATIVE_WINDOW* native, catalyst::DOUBLE* x, catalyst::DOUBLE* y, catalyst::UINT* width, catalyst::UINT* height);
 
 #endif

@@ -16,7 +16,8 @@ endif()
 
 # Reuse a parent's Core targets or resolve the same dependency used by Aether.
 option(CATALYST_CRYSTAL_USE_INSTALLED_CORE "Consume an installed catalyst-core package" OFF)
-set(CATALYST_CORE_REVISION "v1.0.0-beta.5" CACHE STRING "Core source revision")
+# Core CATTRLIB mutex draft (lib-core-c PR #3).
+set(CATALYST_CORE_REVISION "abbad238396e7f58cffce32cf750550605a299ba" CACHE STRING "Core source revision")
 if(NOT TARGET Catalyst::catalyst)
     if(CATALYST_CRYSTAL_USE_INSTALLED_CORE)
         find_package(catalyst-core 1.0.0 EXACT CONFIG REQUIRED GLOBAL)
@@ -130,10 +131,36 @@ if(CATALYST_CRYSTAL_BUILD_TESTS)
     endif()
 endif()
 
-# The first window implementation is an opt-in SDL3 desktop backend.
-option(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW "Build the SDL3 desktop window module" OFF)
+# Desktop backends are independent; a consumer links exactly one variant.
+set(CRYWNLIB_DESKTOP OFF)
+if((TARGET_PLATFORM_WIN32 OR TARGET_PLATFORM_DARWIN OR TARGET_PLATFORM_LINUX) AND NOT ANDROID AND NOT IOS)
+    set(CRYWNLIB_DESKTOP ON)
+endif()
+option(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW "Build the SDL3 desktop window module" ${CRYWNLIB_DESKTOP})
+
+function(configure_crywn_backend BACKEND BACKEND_TARGET)
+    add_library(crywnlib_${BACKEND}_shared SHARED)
+    add_library(crywnlib_${BACKEND}_static STATIC)
+    configure_target(
+        NAME crywn_${BACKEND}
+        TARGETS crywnlib_${BACKEND}_shared crywnlib_${BACKEND}_static
+        SOURCES src/crywnlib.cpp src/crywnlib.internal.hpp src/${BACKEND}/crywnlib.cpp
+    )
+    set_target_properties(crywnlib_${BACKEND}_shared PROPERTIES CXX_VISIBILITY_PRESET hidden)
+    target_compile_definitions(crywnlib_${BACKEND}_shared PRIVATE CRYWNLIB_EXPORTS INTERFACE CRYWNLIB_USE_DLL)
+    foreach(KIND shared static)
+        set(TARGET_NAME "crywnlib_${BACKEND}_${KIND}")
+        target_include_directories(${TARGET_NAME} PUBLIC "${PROJECT_SOURCE_DIR}/include")
+        target_link_libraries(${TARGET_NAME} PUBLIC Catalyst::cattr_${KIND} Catalyst::crydp_${KIND})
+        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::catmm_${KIND} ${BACKEND_TARGET})
+        set_property(TARGET ${TARGET_NAME} PROPERTY INTERFACE_CRYWNLIB_BACKEND ${BACKEND})
+        set_property(TARGET ${TARGET_NAME} APPEND PROPERTY COMPATIBLE_INTERFACE_STRING CRYWNLIB_BACKEND)
+        add_library(Catalyst::crywn_${BACKEND}_${KIND} ALIAS ${TARGET_NAME})
+    endforeach()
+endfunction()
+
 if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
-    if(NOT (TARGET_PLATFORM_WIN32 OR TARGET_PLATFORM_DARWIN OR TARGET_PLATFORM_LINUX) OR ANDROID OR IOS)
+    if(NOT CRYWNLIB_DESKTOP)
         message(FATAL_ERROR "Crystal's SDL3 window module currently requires a desktop platform.")
     endif()
     include(FetchContent)
@@ -152,20 +179,5 @@ if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
     FetchContent_MakeAvailable(crystal-sdl3)
     set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
-    add_library(crywnlib_shared SHARED)
-    add_library(crywnlib_static STATIC)
-    configure_target(
-        NAME crywn
-        TARGETS crywnlib_shared crywnlib_static
-        SOURCES src/crywnlib.cpp src/crywnlib.internal.hpp src/sdl3/crywnlib.cpp
-    )
-    set_target_properties(crywnlib_shared PROPERTIES CXX_VISIBILITY_PRESET hidden)
-    target_compile_definitions(crywnlib_shared PRIVATE CRYWNLIB_EXPORTS INTERFACE CRYWNLIB_USE_DLL)
-    foreach(KIND shared static)
-        set(TARGET_NAME "crywnlib_${KIND}")
-        target_include_directories(${TARGET_NAME} PUBLIC "${PROJECT_SOURCE_DIR}/include")
-        target_link_libraries(${TARGET_NAME} PUBLIC Catalyst::cattr_${KIND})
-        target_link_libraries(${TARGET_NAME} PRIVATE Catalyst::catmm_${KIND} SDL3::SDL3-static)
-        add_library(Catalyst::crywn_${KIND} ALIAS ${TARGET_NAME})
-    endforeach()
+    configure_crywn_backend(sdl3 SDL3::SDL3-static)
 endif()
