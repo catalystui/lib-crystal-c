@@ -2,7 +2,7 @@
 
 Reference documentation for the implemented public APIs of CatalystUI Crystal.
 
-CRYWNLIB currently contains draft windowing declarations only; it has no built library or implemented operations.
+CRYWNLIB retains the original draft windowing contract below. The SDL3 implementation is under review; not all contract requirements are verified.
 
 The draft window contract owns its logical and native window resources, copied title and icons, native handle array, display snapshot, event collections, and temporary operation arguments. Null options select defaults. A null options dispatcher selects an owned dispatcher with capacity 64 on a capture of the calling process and thread; Crystal releases these captures and the dispatcher at free without terminating the thread. An explicitly supplied dispatcher is borrowed, remains live through free, and is not closed or released by Crystal. Native thread requirements still apply, including Darwin's main-thread requirement. The dispatcher getter borrows the associated dispatcher until free; do not independently close, free, or replace a window-owned dispatcher.
 
@@ -17,3 +17,4 @@ Disposing precedes native teardown, closed follows teardown, and the logical win
 | Module | Description |
 | --- | --- |
 | [CRYDPLIB](crydplib/index.md) | Display snapshots, native EDID retrieval, and EDID field extraction. |
+| [CRYWNLIB](crywnlib/index.md) | Desktop window backend build configuration. |
