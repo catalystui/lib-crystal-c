@@ -28,6 +28,7 @@ void crywn_glfw_cocoa_hint_opengl();
 #endif
 #if defined(__APPLE__)
 NINT crywn_glfw_cocoa_window(GLFWwindow* window);
+CATALYST_BOOL crywn_glfw_cocoa_monitor_get_pixel_size(GLFWmonitor* monitor, UINT* width, UINT* height);
 #endif
 
 struct CRYWNLIB_NATIVE_WINDOW {
@@ -407,15 +408,24 @@ static GLFWmonitor* native_current_monitor(CRYWNLIB_NATIVE_WINDOW* native) {
     return match;
 }
 
+static CATALYST_BOOL native_monitor_pixel_size(GLFWmonitor* monitor, UINT* width, UINT* height) {
+#if defined(__APPLE__)
+    // GLFW reports the Cocoa mode size in desktop coordinates, not snapshot pixels.
+    if (glfwGetPlatform() == GLFW_PLATFORM_COCOA) return crywn_glfw_cocoa_monitor_get_pixel_size(monitor, width, height);
+#endif
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+    if (glfwGetError(0) != GLFW_NO_ERROR || mode == 0 || mode->width <= 0 || mode->height <= 0) return CATALYST_FALSE;
+    *width = (UINT) mode->width;
+    *height = (UINT) mode->height;
+    return CATALYST_TRUE;
+}
+
 static CATALYST_BOOL native_monitor_geometry(GLFWmonitor* monitor, int origin_x, int origin_y, DOUBLE* x, DOUBLE* y, UINT* width, UINT* height) {
     int native_x, native_y;
     glfwGetMonitorPos(monitor, &native_x, &native_y);
-    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-    if (glfwGetError(0) != GLFW_NO_ERROR || mode == 0 || mode->width <= 0 || mode->height <= 0) return CATALYST_FALSE;
+    if (glfwGetError(0) != GLFW_NO_ERROR || !native_monitor_pixel_size(monitor, width, height)) return CATALYST_FALSE;
     *x = (DOUBLE) native_x - (DOUBLE) origin_x;
     *y = (DOUBLE) native_y - (DOUBLE) origin_y;
-    *width = (UINT) mode->width;
-    *height = (UINT) mode->height;
     return CATALYST_TRUE;
 }
 
