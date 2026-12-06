@@ -210,6 +210,7 @@ CRYWNLIB_GLFW_OPENGL_PROC crywn_native_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_
         case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL: return glfwGetProcAddress("glDebugMessageControl");
         case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB: return glfwGetProcAddress("glDebugMessageCallbackARB");
         case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB: return glfwGetProcAddress("glDebugMessageControlARB");
+        case CRYWNLIB_GLFW_OPENGL_PROC_DISABLE: return glfwGetProcAddress("glDisable");
         default: return 0;
     }
 }
