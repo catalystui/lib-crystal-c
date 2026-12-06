@@ -17,6 +17,8 @@ For GLFW3, a window already attached to a fullscreen monitor uses that monitor. 
 
 When the associated thread calls [`crywn_window_wait`](#crywn_window_wait), it services native events and dispatcher work. A call from another thread sleeps without dispatching and wakes once native teardown is complete. Window closure remains observable by callers arriving after the wake. The `Closed` event still notifies subscribers on the associated thread; returning from an off-thread wait does not guarantee those callbacks have finished.
 
+On both desktop backends, a native redraw, reposition, focus change, minimize, maximize, or restore notifies `Refresh` subscribers before the corresponding window event. State queries in a state-change callback see the published snapshot. A standalone GLFW refresh still notifies `Refresh`; a GLFW framebuffer redraw subsumes a standalone refresh queued for the same window in the same native event batch. A logical resize or show/hide notification alone does not imply `Refresh`.
+
 ### crywn_window_wait
 
 ```c

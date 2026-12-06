@@ -299,6 +299,8 @@ CATALYST_BOOL crywn_native_poll(UINT* id, BYTE* event) {
             native->close_requested = CATALYST_FALSE;
             kind = CRYWNLIB_NATIVE_EVENT_CLOSE;
         } else if (native->pending_events != 0) {
+            // A framebuffer redraw already emits Refresh before Redraw.
+            if ((native->pending_events & ((UINT) 1 << CRYWNLIB_NATIVE_EVENT_REDRAW)) != 0) native->pending_events &= ~((UINT) 1 << CRYWNLIB_NATIVE_EVENT_REFRESH);
             // Coalesce notifications of the same kind within one backend pump.
             kind = 1;
             while ((native->pending_events & ((UINT) 1 << kind)) == 0) ++kind;

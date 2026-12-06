@@ -194,6 +194,11 @@ static void window_invoke(CRYWNLIB_WINDOW* window, CRYWNLIB_WINDOW_EVENT event, 
     invoking = previous;
 }
 
+static void window_invoke_after_refresh(CRYWNLIB_WINDOW* window, CRYWNLIB_WINDOW_EVENT event) {
+    window_invoke(window, CRYWNLIB_WINDOW_EVENT_REFRESH, window);
+    window_invoke(window, event, window);
+}
+
 static WINDOW_STATE window_read_state(const CRYWNLIB_WINDOW* window) {
     cattr_monitor_lock(&window->state_monitor);
     WINDOW_STATE state = window->state;
@@ -766,28 +771,28 @@ static RESULT window_pump() {
                 window_invoke(window, CRYWNLIB_WINDOW_EVENT_HIDDEN, window);
                 break;
             case CRYWNLIB_NATIVE_EVENT_REPOSITIONED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_REPOSITIONED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_REPOSITIONED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_REFRESH:
                 window_invoke(window, CRYWNLIB_WINDOW_EVENT_REFRESH, window);
                 break;
             case CRYWNLIB_NATIVE_EVENT_REDRAW:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_REDRAW, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_REDRAW);
                 break;
             case CRYWNLIB_NATIVE_EVENT_FOCUSED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_FOCUSED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_FOCUSED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_UNFOCUSED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_UNFOCUSED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_UNFOCUSED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_MINIMIZED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_MINIMIZED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_MINIMIZED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_MAXIMIZED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_MAXIMIZED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_MAXIMIZED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_RESTORED:
-                window_invoke(window, CRYWNLIB_WINDOW_EVENT_RESTORED, window);
+                window_invoke_after_refresh(window, CRYWNLIB_WINDOW_EVENT_RESTORED);
                 break;
             case CRYWNLIB_NATIVE_EVENT_CLOSE: {
                 WINDOW_REQUEST request;
