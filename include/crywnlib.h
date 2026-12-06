@@ -241,6 +241,18 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_request_focus(CRYWNLIB_WINDOW* window)
 /** Request the user's attention. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_request_attention(CRYWNLIB_WINDOW* window);
 
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+/** The mode of an SDL3 attention request. */
+typedef CATALYST_BYTE CRYWNLIB_SDL3_ATTENTION_MODE;
+
+#define CRYWNLIB_SDL3_ATTENTION_CANCEL        0x00
+#define CRYWNLIB_SDL3_ATTENTION_BRIEFLY       0x01
+#define CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED 0x02
+
+/** Request or cancel attention using the specified SDL3 mode. */
+CRYWNLIB_API CATALYST_RESULT crywn_sdl3_window_request_attention(CRYWNLIB_WINDOW* window, CRYWNLIB_SDL3_ATTENTION_MODE mode);
+#endif
+
 /** Minimize the window. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_minimize(CRYWNLIB_WINDOW* window);
 

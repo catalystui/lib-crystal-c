@@ -19,6 +19,51 @@ When the associated thread calls [`crywn_window_wait`](#crywn_window_wait), it s
 
 On both desktop backends, a native redraw, reposition, focus change, minimize, maximize, or restore notifies `Refresh` subscribers before the corresponding window event. State queries in a state-change callback see the published snapshot. A standalone GLFW refresh still notifies `Refresh`; a GLFW framebuffer redraw subsumes a standalone refresh queued for the same window in the same native event batch. A logical resize or show/hide notification alone does not imply `Refresh`.
 
+When linking SDL3 on Windows, the scoped `crywn_window_get_native_handles` callback receives HWND, HINSTANCE, and HDC in that order. If an optional handle is unavailable, the count covers only the contiguous non-null prefix. The callback does not take ownership of these values; do not retain or release them.
+
+### CRYWNLIB_SDL3_ATTENTION_MODE
+
+Selects how SDL3 requests or cancels attention. The SDL3 CMake targets define `CRYWNLIB_SDL3_ATTENTION=1` for consumers; users of the SDL3 library without those targets must define it before including these headers. Do not define it when linking GLFW3.
+
+<span data-heading-badge="CRYWNLIB_SDL3_ATTENTION" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CRYWNLIB_SDL3_ATTENTION to be defined"></span>
+
+```c
+typedef CATALYST_BYTE CRYWNLIB_SDL3_ATTENTION_MODE;
+```
+
+`CRYWNLIB_SDL3_ATTENTION_CANCEL` (`0x00`): Cancel a pending request.  
+`CRYWNLIB_SDL3_ATTENTION_BRIEFLY` (`0x01`): Request attention briefly.  
+`CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED` (`0x02`): Request attention until the window receives focus.  
+**C++ equivalent:** `catalyst::window::SDL3_ATTENTION_MODE` with corresponding `SDL3_ATTENTION_*` constants.
+
+### crywn_sdl3_window_request_attention
+
+Request or cancel attention through SDL3 on the window's associated thread. An SDL3 video driver may not support attention requests. The common `crywn_window_request_attention` API is unchanged and continues to request attention until focused when using SDL3.
+
+<span data-heading-badge="CRYWNLIB_SDL3_ATTENTION" data-heading-badge-background="#b4232c" data-heading-badge-color="#ffffff" title="Requires CRYWNLIB_SDL3_ATTENTION to be defined"></span>
+
+```c
+CATALYST_RESULT crywn_sdl3_window_request_attention(CRYWNLIB_WINDOW* window, CRYWNLIB_SDL3_ATTENTION_MODE mode);
+```
+
+**Parameters:**  
+`window`: Live logical window, kept alive until the request returns. Call outside window callbacks. For a cross-thread request, the associated thread must process dispatcher work.  
+`mode`: One of the [SDL3 attention modes](#crywnlib_sdl3_attention_mode).
+
+**Context:** `0x2A`  
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x822A0100` | Invalid state | Reject request during a callback, release, or failed creation | — |
+| `0x822A0300` | Invalid state | Require a live native window | — |
+| `0x812A0401` | Invalid argument | Reject an unknown attention mode | Argument 1 (`mode`) |
+| `0x862A0500` | System not supported | Native video driver declined the request | — |
+| `0x002A0600` | Success | Native video driver accepted the request | — |
+| `0xSS2AFFDD` | Preserved Core outcome | Dispatch the request to the associated thread | Core detail, if any |
+
+**C++ equivalent:** `catalyst::window::sdl3_window_request_attention`.
+
 ### crywn_window_wait
 
 ```c

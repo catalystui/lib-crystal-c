@@ -186,6 +186,8 @@ if(CATALYST_CRYSTAL_BUILD_SDL3_WINDOW)
     set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     target_compile_definitions(SDL3-static PRIVATE SDL_DECLSPEC=)
     configure_crywn_backend(sdl3 SDL3::SDL3-static)
+    target_compile_definitions(crywnlib_sdl3_static PUBLIC CRYWNLIB_SDL3_ATTENTION=1)
+    target_compile_definitions(crywnlib_sdl3_shared PUBLIC CRYWNLIB_SDL3_ATTENTION=1)
 endif()
 
 if(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)

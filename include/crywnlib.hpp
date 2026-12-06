@@ -253,6 +253,20 @@ inline RESULT window_request_attention(WINDOW* window) {
     return ::crywn_window_request_attention(window);
 }
 
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+/** The mode of an SDL3 attention request. */
+typedef ::CRYWNLIB_SDL3_ATTENTION_MODE SDL3_ATTENTION_MODE;
+
+static const SDL3_ATTENTION_MODE SDL3_ATTENTION_CANCEL = CRYWNLIB_SDL3_ATTENTION_CANCEL;
+static const SDL3_ATTENTION_MODE SDL3_ATTENTION_BRIEFLY = CRYWNLIB_SDL3_ATTENTION_BRIEFLY;
+static const SDL3_ATTENTION_MODE SDL3_ATTENTION_UNTIL_FOCUSED = CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED;
+
+/** Request or cancel attention using the specified SDL3 mode. */
+inline RESULT sdl3_window_request_attention(WINDOW* window, SDL3_ATTENTION_MODE mode) {
+    return ::crywn_sdl3_window_request_attention(window, mode);
+}
+#endif
+
 /** Minimize the window. */
 inline RESULT window_minimize(WINDOW* window) {
     return ::crywn_window_minimize(window);

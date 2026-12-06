@@ -284,8 +284,17 @@ BOOL crywn_native_request_focus(CRYWNLIB_NATIVE_WINDOW* native) {
     return SDL_RaiseWindow((SDL_Window*) native) ? TRUE : FALSE;
 }
 
+BOOL crywn_native_sdl3_request_attention(CRYWNLIB_NATIVE_WINDOW* native, CRYWNLIB_SDL3_ATTENTION_MODE mode) {
+    SDL_FlashOperation operation = SDL_FLASH_UNTIL_FOCUSED;
+    switch (mode) {
+        case CRYWNLIB_SDL3_ATTENTION_CANCEL: operation = SDL_FLASH_CANCEL; break;
+        case CRYWNLIB_SDL3_ATTENTION_BRIEFLY: operation = SDL_FLASH_BRIEFLY; break;
+    }
+    return SDL_FlashWindow((SDL_Window*) native, operation) ? TRUE : FALSE;
+}
+
 BOOL crywn_native_request_attention(CRYWNLIB_NATIVE_WINDOW* native) {
-    return SDL_FlashWindow((SDL_Window*) native, SDL_FLASH_UNTIL_FOCUSED) ? TRUE : FALSE;
+    return crywn_native_sdl3_request_attention(native, CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED);
 }
 
 BOOL crywn_native_minimize(CRYWNLIB_NATIVE_WINDOW* native) {
@@ -320,6 +329,15 @@ NUINT crywn_native_get_handles(CRYWNLIB_NATIVE_WINDOW* native, NINT* handles, NU
     void* window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0);
     if (window == 0) return 0;
     handles[0] = (NINT) window;
+    if (capacity < 2) return 1;
+    void* instance = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, 0);
+    if (instance == 0) return 1;
+    handles[1] = (NINT) instance;
+    if (capacity < 3) return 2;
+    void* device = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HDC_POINTER, 0);
+    if (device == 0) return 2;
+    handles[2] = (NINT) device;
+    return 3;
 #elif defined(SDL_PLATFORM_MACOS)
     void* window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, 0);
     if (window == 0) return 0;

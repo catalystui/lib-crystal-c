@@ -43,7 +43,8 @@ enum {
     WINDOW_GLFW_CONTEXT_SET_VSYNC,
     WINDOW_GLFW_CONTEXT_PRESENT,
     WINDOW_GLFW_CONTEXT_DETACH,
-    WINDOW_GLFW_CONTEXT_RELEASE
+    WINDOW_GLFW_CONTEXT_RELEASE,
+    WINDOW_SDL3_REQUEST_ATTENTION = 0x2A
 };
 
 /* Only the associated thread touches native state. Readers copy this record without dispatch. */
@@ -117,6 +118,9 @@ struct WINDOW_REQUEST {
     NUINT icon_count;
     USHORT poll_rate;
     CRYWNLIB_WINDOW_FULLSCREEN_MODE fullscreen_mode;
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+    CRYWNLIB_SDL3_ATTENTION_MODE attention_mode;
+#endif
     DOUBLE* x;
     DOUBLE* y;
     DOUBLE requested_x;
@@ -551,6 +555,12 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
         case WINDOW_REQUEST_ATTENTION:
             if (!crywn_native_request_attention(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
+    #if defined(CRYWNLIB_SDL3_ATTENTION)
+        case WINDOW_SDL3_REQUEST_ATTENTION:
+            if (request->attention_mode > CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED) return RESULT(STATUS_CODE_ERROR_INVALID_ARGUMENT, method, 0x04, 1);
+            if (!crywn_native_sdl3_request_attention(window->native, request->attention_mode)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x05, 0);
+            return RESULT(STATUS_CODE_SUCCESS, method, 0x06, 0);
+    #endif
         case WINDOW_MINIMIZE:
             if (!crywn_native_minimize(window->native)) return RESULT(STATUS_CODE_ERROR_SYSTEM_NOT_SUPPORTED, method, 0x04, 0);
             window_publish_state(window);
@@ -892,6 +902,14 @@ CATALYST_RESULT crywn_window_request_attention(CRYWNLIB_WINDOW* window) {
     WINDOW_REQUEST request;
     return window_submit(&request, window, WINDOW_REQUEST_ATTENTION);
 }
+
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+CATALYST_RESULT crywn_sdl3_window_request_attention(CRYWNLIB_WINDOW* window, CRYWNLIB_SDL3_ATTENTION_MODE mode) {
+    WINDOW_REQUEST request;
+    request.attention_mode = mode;
+    return window_submit(&request, window, WINDOW_SDL3_REQUEST_ATTENTION);
+}
+#endif
 
 CATALYST_RESULT crywn_window_minimize(CRYWNLIB_WINDOW* window) {
     WINDOW_REQUEST request;

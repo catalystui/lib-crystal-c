@@ -53,6 +53,9 @@ catalyst::BOOL crywn_native_set_fullscreen(CRYWNLIB_NATIVE_WINDOW* native, CRYWN
 catalyst::BOOL crywn_native_set_icons(CRYWNLIB_NATIVE_WINDOW* native, const CRYWNLIB_WINDOW_ICON* icons, catalyst::NUINT count);
 catalyst::BOOL crywn_native_request_focus(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_request_attention(CRYWNLIB_NATIVE_WINDOW* native);
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+catalyst::BOOL crywn_native_sdl3_request_attention(CRYWNLIB_NATIVE_WINDOW* native, CRYWNLIB_SDL3_ATTENTION_MODE mode);
+#endif
 catalyst::BOOL crywn_native_minimize(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_maximize(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_restore(CRYWNLIB_NATIVE_WINDOW* native);
