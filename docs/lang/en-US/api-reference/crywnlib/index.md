@@ -58,7 +58,7 @@ The following opt-in connector functions are available only when linking `Cataly
 CATALYST_RESULT crywn_glfw_window_create_opengl(CRYWNLIB_WINDOW* window);
 ```
 
-Create the native window and its GLFW-managed OpenGL context. Call instead of `crywn_window_create`; the default create path still requests no client API. Version and profile follow GLFW defaults. The context is not made current by creation.
+Create the native window and its GLFW-managed OpenGL context. Call instead of `crywn_window_create`; the default create path still requests no client API. On Apple Silicon macOS, requests an OpenGL 3.2 core profile as in NetCoreOLD’s experimental Cocoa connector. Elsewhere version and profile follow GLFW defaults. The context is not made current by creation.
 
 **Parameters:**
 
@@ -224,7 +224,9 @@ Service native events and the window’s dispatcher without waiting. Native clos
 
 ### CRYWNLIB_GLFW_OPENGL_CONTEXT
 
-On x86-64 Linux with the GLFW backend, an opaque loan of one window's native OpenGL context to one designated render thread. Crystal owns the storage. The owner acquires before worker start and releases only after joining the worker; the worker alone accesses the handle between start and join. Do not change the worker's current context via other APIs during the loan.
+On x86-64 Linux and Apple Silicon macOS with the GLFW backend, an opaque loan of one window's native OpenGL context to one designated render thread. Crystal owns the storage. The owner acquires before worker start and releases only after joining the worker; the worker alone accesses the handle between start and join. Do not change the worker's current context via other APIs during the loan.
+
+On Apple Silicon macOS, the owning thread must be the native main thread. Cocoa event handlers can update the NSGL drawable even when the context is current on the worker. The caller must serialize owner operations that may touch the drawable (including event pumping, framebuffer queries, and visibility changes) with worker bind, OpenGL drawing, VSync, buffer swaps, and detach. Do not synchronously wait for the owner while holding that serialization gate.
 
 The window owner continues to pump events and query framebuffer dimensions. Owner-side context binding, present, and VSync reject a borrowed context. A close request still invokes closing subscribers but cannot destroy the window during the loan (`0x010C0600` if uncancelled); exit (`0x820D0500`) and free (`0x82031100`) reject early teardown. Cancel a native close and signal the worker to stop; detach, join, release, then exit and free. If the worker cannot detach, the owner cannot force destruction through this contract.
 

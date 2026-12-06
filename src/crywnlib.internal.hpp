@@ -70,7 +70,10 @@ catalyst::BOOL crywn_native_opengl_present(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_opengl_set_vsync(catalyst::BOOL enabled);
 #endif
 
-#if defined(CRYWNLIB_GLFW_OPENGL) && defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)
+#if defined(CRYWNLIB_GLFW_OPENGL) && (defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (defined(__aarch64__) || defined(__arm64__)))
+    #define CRYWNLIB_GLFW_OPENGL_APPLE_SILICON 1
+#endif
+#if defined(CRYWNLIB_GLFW_OPENGL) && ((defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)) || defined(CRYWNLIB_GLFW_OPENGL_APPLE_SILICON))
     #define CRYWNLIB_GLFW_OPENGL_LOAN 1
 #endif
 #if defined(CRYWNLIB_GLFW_OPENGL_LOAN)

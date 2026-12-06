@@ -23,6 +23,9 @@
 
 using namespace catalyst;
 
+#if defined(CRYWNLIB_GLFW_OPENGL_APPLE_SILICON)
+void crywn_glfw_cocoa_hint_opengl();
+#endif
 #if defined(__APPLE__)
 NINT crywn_glfw_cocoa_window(GLFWwindow* window);
 #endif
@@ -145,6 +148,9 @@ RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDO
     }
     glfwDefaultWindowHints();
     glfwWindowHint(GLFW_CLIENT_API, opengl ? GLFW_OPENGL_API : GLFW_NO_API);
+#if defined(CRYWNLIB_GLFW_OPENGL_APPLE_SILICON)
+    if (opengl) crywn_glfw_cocoa_hint_opengl();
+#endif
     glfwWindowHint(GLFW_VISIBLE, options->hidden ? GLFW_FALSE : GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, options->resizable ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, options->decorated ? GLFW_TRUE : GLFW_FALSE);

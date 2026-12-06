@@ -292,7 +292,7 @@ CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_time(CATALYST_ULONG* ticks, C
 /** Service one nonblocking turn of native events and dispatcher work on the owning thread. */
 CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_pump(CRYWNLIB_WINDOW* window);
 
-#if defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)
+#if (defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)) || (defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (defined(__aarch64__) || defined(__arm64__)))
 /** A window context borrowed exclusively by one render thread. */
 typedef struct CRYWNLIB_GLFW_OPENGL_CONTEXT CRYWNLIB_GLFW_OPENGL_CONTEXT;
 

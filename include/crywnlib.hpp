@@ -334,7 +334,7 @@ inline RESULT glfw_opengl_pump(WINDOW* window) {
     return ::crywn_glfw_opengl_pump(window);
 }
 
-#if defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)
+#if (defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)) || (defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (defined(__aarch64__) || defined(__arm64__)))
 /** A window context borrowed exclusively by one render thread. */
 typedef ::CRYWNLIB_GLFW_OPENGL_CONTEXT GLFW_OPENGL_CONTEXT;
 
