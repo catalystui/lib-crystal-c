@@ -265,6 +265,33 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_exit(CRYWNLIB_WINDOW* window);
 /** Wait for closure, servicing native events and dispatcher work on the owning thread or waiting for completion on another thread; invalid from callbacks. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_wait(CRYWNLIB_WINDOW* window);
 
+/* -------------------------------------------------------------------------------------------------
+ * C API :: GLFW OPENGL CONNECTOR
+ * ------------------------------------------------------------------------------------------------- */
+
+/** Create the window with a GLFW-managed OpenGL context instead of the default no-client-API window. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_window_create_opengl(CRYWNLIB_WINDOW* window);
+
+/** Make the window's OpenGL context current on the owning thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_make_current(CRYWNLIB_WINDOW* window);
+
+/** Read the native framebuffer width and height in pixels. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_framebuffer_size(CRYWNLIB_WINDOW* window, CATALYST_UINT* width, CATALYST_UINT* height);
+
+/** Present the window's current OpenGL framebuffer. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_present(CRYWNLIB_WINDOW* window);
+
+/** Make the window context current and request a swap interval of one or zero. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_set_vsync(CRYWNLIB_WINDOW* window, CATALYST_BOOL enabled);
+
+#if CATALYST_SUPPORTS_64BIT
+/** Read the monotonic GLFW timer value and its frequency in ticks per second. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_time(CATALYST_ULONG* ticks, CATALYST_ULONG* frequency);
+#endif
+
+/** Service one nonblocking turn of native events and dispatcher work on the owning thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_pump(CRYWNLIB_WINDOW* window);
+
 #ifdef __cplusplus
 } /* extern C */
 #endif

@@ -36,7 +36,7 @@ catalyst::BOOL crywn_native_is_host_thread();
 void crywn_native_bind_host_thread(CRYWNLIB_NATIVE_HOST* host, catalyst::THREAD* thread);
 void crywn_native_unbind_host_thread(CRYWNLIB_NATIVE_HOST* host);
 catalyst::BOOL crywn_native_pump();
-catalyst::RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id);
+catalyst::RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, catalyst::UINT* id, catalyst::BOOL opengl);
 void crywn_native_destroy(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_set_title(CRYWNLIB_NATIVE_WINDOW* native, catalyst::UTF8 title);
 catalyst::UTF8 crywn_native_get_title(CRYWNLIB_NATIVE_WINDOW* native);
@@ -61,5 +61,13 @@ catalyst::BOOL crywn_native_is_minimized(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::BOOL crywn_native_is_maximized(CRYWNLIB_NATIVE_WINDOW* native);
 catalyst::NUINT crywn_native_get_handles(CRYWNLIB_NATIVE_WINDOW* native, catalyst::NINT* handles, catalyst::NUINT capacity);
 catalyst::BOOL crywn_native_get_display_geometry(CRYWNLIB_NATIVE_WINDOW* native, catalyst::DOUBLE* x, catalyst::DOUBLE* y, catalyst::UINT* width, catalyst::UINT* height);
+
+#if defined(CRYWNLIB_GLFW_OPENGL)
+enum { CRYWNLIB_GLFW_GET_TIME = 0x22 };
+catalyst::BOOL crywn_native_opengl_make_current(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_opengl_get_framebuffer_size(CRYWNLIB_NATIVE_WINDOW* native, catalyst::UINT* width, catalyst::UINT* height);
+catalyst::BOOL crywn_native_opengl_present(CRYWNLIB_NATIVE_WINDOW* native);
+catalyst::BOOL crywn_native_opengl_set_vsync(catalyst::BOOL enabled);
+#endif
 
 #endif

@@ -293,6 +293,47 @@ inline RESULT window_wait(WINDOW* window) {
     return ::crywn_window_wait(window);
 }
 
+/* -------------------------------------------------------------------------------------------------
+ * C++ API :: GLFW OPENGL CONNECTOR
+ * ------------------------------------------------------------------------------------------------- */
+
+/** Create the window with a GLFW-managed OpenGL context instead of the default no-client-API window. */
+inline RESULT glfw_window_create_opengl(WINDOW* window) {
+    return ::crywn_glfw_window_create_opengl(window);
+}
+
+/** Make the window's OpenGL context current on the owning thread. */
+inline RESULT glfw_opengl_make_current(WINDOW* window) {
+    return ::crywn_glfw_opengl_make_current(window);
+}
+
+/** Read the native framebuffer width and height in pixels. */
+inline RESULT glfw_opengl_get_framebuffer_size(WINDOW* window, UINT* width, UINT* height) {
+    return ::crywn_glfw_opengl_get_framebuffer_size(window, width, height);
+}
+
+/** Present the window's current OpenGL framebuffer. */
+inline RESULT glfw_opengl_present(WINDOW* window) {
+    return ::crywn_glfw_opengl_present(window);
+}
+
+/** Make the window context current and request a swap interval of one or zero. */
+inline RESULT glfw_opengl_set_vsync(WINDOW* window, BOOL enabled) {
+    return ::crywn_glfw_opengl_set_vsync(window, enabled);
+}
+
+#if CATALYST_SUPPORTS_64BIT
+/** Read the monotonic GLFW timer value and its frequency in ticks per second. */
+inline RESULT glfw_opengl_get_time(ULONG* ticks, ULONG* frequency) {
+    return ::crywn_glfw_opengl_get_time(ticks, frequency);
+}
+#endif
+
+/** Service one nonblocking turn of native events and dispatcher work on the owning thread. */
+inline RESULT glfw_opengl_pump(WINDOW* window) {
+    return ::crywn_glfw_opengl_pump(window);
+}
+
 } /* namespace window */
 } /* namespace catalyst */
 #endif /* CRYWNLIB_HPP */

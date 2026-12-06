@@ -130,7 +130,7 @@ static CATALYST_BOOL native_initialize() {
     return glfwInit() == GLFW_TRUE ? CATALYST_TRUE : CATALYST_FALSE;
 }
 
-RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id) {
+RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id, CATALYST_BOOL opengl) {
     UINT identifier = native_available_id();
     if (identifier == 0) return RESULT(STATUS_CODE_ERROR_BUFFER_OVERFLOW, 0x01, 0x01, 0);
 
@@ -144,7 +144,7 @@ RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDO
         return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, 0x01, 0x04, 0);
     }
     glfwDefaultWindowHints();
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+    glfwWindowHint(GLFW_CLIENT_API, opengl ? GLFW_OPENGL_API : GLFW_NO_API);
     glfwWindowHint(GLFW_VISIBLE, options->hidden ? GLFW_FALSE : GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, options->resizable ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, options->decorated ? GLFW_TRUE : GLFW_FALSE);
@@ -180,6 +180,48 @@ RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDO
     *output = native;
     return RESULT(STATUS_CODE_SUCCESS, 0x01, 0x07, 0);
 }
+
+CATALYST_BOOL crywn_native_opengl_make_current(CRYWNLIB_NATIVE_WINDOW* native) {
+    glfwGetError(0);
+    glfwMakeContextCurrent(native->window);
+    return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
+}
+
+CATALYST_BOOL crywn_native_opengl_get_framebuffer_size(CRYWNLIB_NATIVE_WINDOW* native, UINT* width, UINT* height) {
+    int nativeWidth = 0;
+    int nativeHeight = 0;
+    glfwGetError(0);
+    glfwGetFramebufferSize(native->window, &nativeWidth, &nativeHeight);
+    if (glfwGetError(0) != GLFW_NO_ERROR || nativeWidth < 0 || nativeHeight < 0) return CATALYST_FALSE;
+    *width = (UINT) nativeWidth;
+    *height = (UINT) nativeHeight;
+    return CATALYST_TRUE;
+}
+
+CATALYST_BOOL crywn_native_opengl_present(CRYWNLIB_NATIVE_WINDOW* native) {
+    glfwGetError(0);
+    glfwSwapBuffers(native->window);
+    return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
+}
+
+CATALYST_BOOL crywn_native_opengl_set_vsync(CATALYST_BOOL enabled) {
+    glfwGetError(0);
+    glfwSwapInterval(enabled ? 1 : 0);
+    return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
+}
+
+#if CATALYST_SUPPORTS_64BIT
+CATALYST_RESULT crywn_glfw_opengl_get_time(CATALYST_ULONG* ticks, CATALYST_ULONG* frequency) {
+    glfwGetError(0);
+    const uint64_t nativeFrequency = glfwGetTimerFrequency();
+    if (glfwGetError(0) != GLFW_NO_ERROR || nativeFrequency == 0) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, CRYWNLIB_GLFW_GET_TIME, 0x01, 0);
+    const uint64_t nativeTicks = glfwGetTimerValue();
+    if (glfwGetError(0) != GLFW_NO_ERROR) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, CRYWNLIB_GLFW_GET_TIME, 0x02, 0);
+    *ticks = (ULONG) nativeTicks;
+    *frequency = (ULONG) nativeFrequency;
+    return RESULT(STATUS_CODE_SUCCESS, CRYWNLIB_GLFW_GET_TIME, 0x03, 0);
+}
+#endif
 
 void crywn_native_destroy(CRYWNLIB_NATIVE_WINDOW* native) {
     CRYWNLIB_NATIVE_WINDOW** link = &native_windows;

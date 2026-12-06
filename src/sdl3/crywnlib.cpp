@@ -36,7 +36,7 @@ BOOL crywn_native_pump() {
     return TRUE;
 }
 
-RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id) {
+RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** native, const CRYWNLIB_WINDOW_OPTIONS* options, UINT* id, BOOL) {
     SDL_SetMainReady();
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, 0x01, 0x01, 0);
     SDL_WindowFlags flags = 0;
