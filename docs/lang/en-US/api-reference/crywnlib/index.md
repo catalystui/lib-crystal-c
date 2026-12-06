@@ -13,6 +13,8 @@ GLFW3 also builds by default on supported desktops. Link either `Catalyst::crywn
 
 The desktop backends synchronize the shared window-state snapshot with a Core monitor. A parent-provided or installed Core must include the monitor API. Scalar reads do not call the platform backend or dispatch to the host thread.
 
+For GLFW3, a window already attached to a fullscreen monitor uses that monitor. Otherwise GLFW3 chooses the monitor with the greatest positive intersection area in desktop coordinates; equal positive areas keep the first monitor in GLFW's enumeration. The same selection is used for a display query and for fullscreen without an explicit display. An edge touch does not count, and no monitor is selected if there is no positive overlap or the platform cannot supply the window position.
+
 When the associated thread calls [`crywn_window_wait`](#crywn_window_wait), it services native events and dispatcher work. A call from another thread sleeps without dispatching and wakes once native teardown is complete. Window closure remains observable by callers arriving after the wake. The `Closed` event still notifies subscribers on the associated thread; returning from an off-thread wait does not guarantee those callbacks have finished.
 
 ### crywn_window_wait

@@ -380,17 +380,27 @@ static GLFWmonitor* native_current_monitor(CRYWNLIB_NATIVE_WINDOW* native) {
     GLFWmonitor** monitors = glfwGetMonitors(&count);
     if (glfwGetError(0) != GLFW_NO_ERROR || monitors == 0) return 0;
 
+    const DOUBLE right = (DOUBLE) x + (DOUBLE) width;
+    const DOUBLE bottom = (DOUBLE) y + (DOUBLE) height;
+    DOUBLE best_area = 0;
     GLFWmonitor* match = 0;
     for (int i = 0; i < count; ++i) {
         int monitor_x, monitor_y;
         glfwGetMonitorPos(monitors[i], &monitor_x, &monitor_y);
         const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
         if (glfwGetError(0) != GLFW_NO_ERROR || mode == 0) return 0;
-        if ((DOUBLE) x < (DOUBLE) monitor_x + (DOUBLE) mode->width &&
-            (DOUBLE) x + (DOUBLE) width > (DOUBLE) monitor_x &&
-            (DOUBLE) y < (DOUBLE) monitor_y + (DOUBLE) mode->height &&
-            (DOUBLE) y + (DOUBLE) height > (DOUBLE) monitor_y) {
-            if (match != 0) return 0;
+
+        const DOUBLE monitor_right = (DOUBLE) monitor_x + (DOUBLE) mode->width;
+        const DOUBLE monitor_bottom = (DOUBLE) monitor_y + (DOUBLE) mode->height;
+        const DOUBLE left = x > monitor_x ? (DOUBLE) x : (DOUBLE) monitor_x;
+        const DOUBLE top = y > monitor_y ? (DOUBLE) y : (DOUBLE) monitor_y;
+        const DOUBLE overlap_width = (right < monitor_right ? right : monitor_right) - left;
+        const DOUBLE overlap_height = (bottom < monitor_bottom ? bottom : monitor_bottom) - top;
+        if (overlap_width <= 0 || overlap_height <= 0) continue;
+
+        const DOUBLE area = overlap_width * overlap_height;
+        if (area > best_area) {
+            best_area = area;
             match = monitors[i];
         }
     }
