@@ -62,13 +62,13 @@ cmake --preset aclang17-darwin24.6-arm64
 cmake --build --preset aclang17-darwin24.6-arm64-release
 ```
 
-Already cloned? Run `git submodule update --init --recursive` to initialize the shared build infrastructure. CMake retrieves pinned Core and, on Linux, Aether revisions automatically when their targets have not been provided by the parent project. Presets depend on the installed toolchain and do not guarantee runtime support.
+Already cloned? Run `git submodule update --init --recursive` to initialize the shared build infrastructure. CMake retrieves pinned dependency revisions automatically when their targets have not been provided by the parent project. Presets depend on the installed toolchain and do not guarantee runtime support.
 
 The [compile workflow](https://github.com/catalystui/lib-crystal-c/actions/workflows/compile.yml) provides the repository's configured build checks.
 
 ### Catalyst dependencies
 
-Crystal uses the same Core dependency conventions as Aether: parent-provided targets take precedence, otherwise CMake retrieves the pinned revision using `FetchContent`. To develop against an existing Core checkout, initialize its `cmake` submodule and configure Crystal with:
+Crystal uses the following Core dependency conventions: parent-provided targets take precedence, otherwise CMake retrieves the pinned revision using `FetchContent`. To develop against an existing Core checkout, initialize its `cmake` submodule and configure Crystal with:
 
 ```powershell
 cmake --preset aclang17-darwin24.6-arm64 "-DFETCHCONTENT_SOURCE_DIR_CATALYST-CORE=$((Resolve-Path ../lib-core-c).Path)"
@@ -80,7 +80,7 @@ Alternatively, select an installed Core package for a compatible target, configu
 cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
 ```
 
-The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. Crystal does not depend on GLFW or SDL.
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. The system identification dependency reuses the same Core targets. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching its pinned source revision. Crystal does not depend on GLFW or SDL.
 
 ### Consuming Crystal
 

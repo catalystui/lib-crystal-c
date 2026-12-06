@@ -9,7 +9,7 @@ Provides owned display snapshots, native EDID retrieval, and EDID descriptor and
 **C++ Header:** `crydplib.hpp`  
 **Namespace:** `catalyst::display`  
 **Library:** `crydp`  
-**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); CATCVLIB (X11 backend only); ATHIDLIB (CatalystUI Aether, Linux only)
+**Dependencies:** CATALYST, CATMMLIB, CATTELIB (CatalystUI Core); CATCVLIB (X11 backend only); ATHIDLIB (Linux only)
 
 ## Usage Notes
 
