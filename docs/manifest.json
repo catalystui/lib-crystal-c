@@ -21,6 +21,11 @@
                     "title": "CRYDPLIB",
                     "path": "/api-reference/crydplib",
                     "alignment": "block"
+                },
+                {
+                    "title": "CRYWNLIB",
+                    "path": "/api-reference/crywnlib",
+                    "alignment": "block"
                 }
             ]
         }

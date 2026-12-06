@@ -241,6 +241,18 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_request_focus(CRYWNLIB_WINDOW* window)
 /** Request the user's attention. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_request_attention(CRYWNLIB_WINDOW* window);
 
+#if defined(CRYWNLIB_SDL3_ATTENTION)
+/** The mode of an SDL3 attention request. */
+typedef CATALYST_BYTE CRYWNLIB_SDL3_ATTENTION_MODE;
+
+#define CRYWNLIB_SDL3_ATTENTION_CANCEL        0x00
+#define CRYWNLIB_SDL3_ATTENTION_BRIEFLY       0x01
+#define CRYWNLIB_SDL3_ATTENTION_UNTIL_FOCUSED 0x02
+
+/** Request or cancel attention using the specified SDL3 mode. */
+CRYWNLIB_API CATALYST_RESULT crywn_sdl3_window_request_attention(CRYWNLIB_WINDOW* window, CRYWNLIB_SDL3_ATTENTION_MODE mode);
+#endif
+
 /** Minimize the window. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_minimize(CRYWNLIB_WINDOW* window);
 
@@ -264,6 +276,85 @@ CRYWNLIB_API CATALYST_RESULT crywn_window_exit(CRYWNLIB_WINDOW* window);
 
 /** Wait for closure, servicing native events and dispatcher work on the owning thread or waiting for completion on another thread; invalid from callbacks. */
 CRYWNLIB_API CATALYST_RESULT crywn_window_wait(CRYWNLIB_WINDOW* window);
+
+/* -------------------------------------------------------------------------------------------------
+ * C API :: GLFW OPENGL CONNECTOR
+ * ------------------------------------------------------------------------------------------------- */
+
+/** Create the window with a GLFW-managed OpenGL context instead of the default no-client-API window. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_window_create_opengl(CRYWNLIB_WINDOW* window);
+
+/** Make the window's OpenGL context current on the owning thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_make_current(CRYWNLIB_WINDOW* window);
+
+/** Read the native framebuffer width and height in pixels. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_framebuffer_size(CRYWNLIB_WINDOW* window, CATALYST_UINT* width, CATALYST_UINT* height);
+
+/** Present the window's current OpenGL framebuffer. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_present(CRYWNLIB_WINDOW* window);
+
+/** Make the window context current and request a swap interval of one or zero. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_set_vsync(CRYWNLIB_WINDOW* window, CATALYST_BOOL enabled);
+
+#if CATALYST_SUPPORTS_64BIT
+/** Read the monotonic GLFW timer value and its frequency in ticks per second. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_time(CATALYST_ULONG* ticks, CATALYST_ULONG* frequency);
+#endif
+
+/** Service one nonblocking turn of native events and dispatcher work on the owning thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_pump(CRYWNLIB_WINDOW* window);
+
+#if (defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)) || (defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (defined(__aarch64__) || defined(__arm64__)))
+/** A window context borrowed exclusively by one render thread. */
+typedef struct CRYWNLIB_GLFW_OPENGL_CONTEXT CRYWNLIB_GLFW_OPENGL_CONTEXT;
+
+/** An OpenGL entry point with its native signature erased until cast by the caller. */
+typedef void (*CRYWNLIB_GLFW_OPENGL_PROC)(void);
+
+/** A fixed selector for a diagnostic entry point. */
+typedef CATALYST_BYTE CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC;
+
+/** A fixed selector for an OpenGL debug extension. */
+typedef CATALYST_BYTE CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION;
+
+#define CRYWNLIB_GLFW_OPENGL_PROC_GET_INTEGER                0x01
+#define CRYWNLIB_GLFW_OPENGL_PROC_ENABLE                     0x02
+#define CRYWNLIB_GLFW_OPENGL_PROC_CHECK_FRAMEBUFFER_STATUS   0x03
+#define CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK     0x04
+#define CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL      0x05
+#define CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB 0x06
+#define CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB  0x07
+#define CRYWNLIB_GLFW_OPENGL_PROC_DISABLE                    0x08
+
+#define CRYWNLIB_GLFW_OPENGL_EXTENSION_KHR_DEBUG             0x01
+#define CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_DEBUG_OUTPUT      0x02
+#define CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_FRAMEBUFFER_OBJECT 0x03
+
+/** Lend the native OpenGL context to one render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_acquire(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT** context);
+
+/** Bind the borrowed context on the render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_bind(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Find a fixed diagnostic entry point for the current borrowed context. */
+CRYWNLIB_API CRYWNLIB_GLFW_OPENGL_PROC crywn_glfw_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC selector);
+
+/** Query a fixed debug extension for the current borrowed context. */
+CRYWNLIB_API CATALYST_BOOL crywn_glfw_opengl_has_debug_extension(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION selector);
+
+/** Request a swap interval on the bound render context. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_set_vsync(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CATALYST_BOOL enabled);
+
+/** Present the borrowed context's framebuffer. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_present(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Detach the borrowed context from the render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_detach(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Return the detached context to the owner after rendering has joined. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_release(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+#endif
 
 #ifdef __cplusplus
 } /* extern C */

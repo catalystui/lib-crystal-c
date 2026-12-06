@@ -21,11 +21,15 @@ jobs:
             cpp: 98
             arch: x86
             flags: -m32
+            deb_arch: i386
+            multiarch: i386-linux-gnu
           - name: C99 / C++11 (x64)
             c: 99
             cpp: 11
             arch: x64
             flags: -m64
+            deb_arch: amd64
+            multiarch: x86_64-linux-gnu
 
     defaults:
       run:
@@ -41,15 +45,28 @@ jobs:
           python-version: '3.12'
 
       - name: Install build dependencies
+        shell: bash
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install 'cmake>=4.3,<5'
-          if ('${{ matrix.arch }}' -eq 'x86') {
-            sudo apt-get update
-            sudo apt-get install -y gcc-multilib g++-multilib
-          }
+          target_arch='${{ matrix.deb_arch }}'
+          packages=(
+            libx11-dev libxext-dev libxrandr-dev libxinerama-dev
+            libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
+            libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libglx-dev libdecor-0-dev
+          )
+          for index in "${!packages[@]}"; do
+            packages[$index]="${packages[$index]}:$target_arch"
+          done
+          if [[ "$target_arch" == i386 ]]; then
+            sudo dpkg --add-architecture i386
+            packages+=(gcc-multilib g++-multilib)
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwayland-bin wayland-protocols "${packages[@]}"
 
       - name: Configure
+        env:
+          PKG_CONFIG_LIBDIR: /usr/lib/${{ matrix.multiarch }}/pkgconfig:/usr/share/pkgconfig
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           cmake -S . -B target/ci -DCMAKE_BUILD_TYPE=Release `
@@ -72,7 +89,7 @@ jobs:
           }
           foreach ($header in $headers) {
             $relative = [IO.Path]::GetRelativePath((Resolve-Path include).Path, $header.FullName)
-            "#include `"$relative`"" | gcc ${{ matrix.flags }} -std=c${{ matrix.c }} -pedantic-errors -Iinclude -Itarget/ci/generated -x c -fsyntax-only -
+            "#include `"$relative`"" | gcc ${{ matrix.flags }} -std=c${{ matrix.c }} -pedantic-errors -Iinclude -Itarget/ci/generated -Itarget/ci/_deps/catalyst-core-src/include -Itarget/ci/_deps/catalyst-core-build/generated -x c -fsyntax-only -
           }
 
       - name: Compile public C++ headers
@@ -84,5 +101,5 @@ jobs:
           }
           foreach ($header in $headers) {
             $relative = [IO.Path]::GetRelativePath((Resolve-Path include).Path, $header.FullName)
-            "#include `"$relative`"" | g++ ${{ matrix.flags }} -std=c++${{ matrix.cpp }} -pedantic-errors -Iinclude -Itarget/ci/generated -x c++ -fsyntax-only -
+            "#include `"$relative`"" | g++ ${{ matrix.flags }} -std=c++${{ matrix.cpp }} -pedantic-errors -Iinclude -Itarget/ci/generated -Itarget/ci/_deps/catalyst-core-src/include -Itarget/ci/_deps/catalyst-core-build/generated -x c++ -fsyntax-only -
           }
