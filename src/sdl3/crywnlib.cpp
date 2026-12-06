@@ -99,7 +99,8 @@ BOOL crywn_native_poll(UINT* id, BYTE* event) {
     if (!SDL_PollEvent(&native)) return FALSE;
     switch (native.type) {
         case SDL_EVENT_WINDOW_MOVED: *event = CRYWNLIB_NATIVE_EVENT_REPOSITIONED; break;
-        case SDL_EVENT_WINDOW_EXPOSED: *event = CRYWNLIB_NATIVE_EVENT_REDRAW; break;
+        case SDL_EVENT_WINDOW_EXPOSED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: *event = CRYWNLIB_NATIVE_EVENT_REDRAW; break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED: *event = CRYWNLIB_NATIVE_EVENT_FOCUSED; break;
         case SDL_EVENT_WINDOW_FOCUS_LOST: *event = CRYWNLIB_NATIVE_EVENT_UNFOCUSED; break;
         case SDL_EVENT_WINDOW_MINIMIZED: *event = CRYWNLIB_NATIVE_EVENT_MINIMIZED; break;

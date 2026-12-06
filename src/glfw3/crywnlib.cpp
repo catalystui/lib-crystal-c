@@ -23,6 +23,10 @@
 
 using namespace catalyst;
 
+#if defined(__APPLE__)
+NINT crywn_glfw_cocoa_window(GLFWwindow* window);
+#endif
+
 struct CRYWNLIB_NATIVE_WINDOW {
     GLFWwindow* window;
     CRYWNLIB_NATIVE_WINDOW* next;
@@ -73,6 +77,10 @@ static void native_mark_event(GLFWwindow* window, BYTE event) {
 
 static void native_resize(GLFWwindow* window, int, int) {
     native_mark_event(window, CRYWNLIB_NATIVE_EVENT_RESIZED);
+}
+
+static void native_framebuffer_resize(GLFWwindow* window, int, int) {
+    native_mark_event(window, CRYWNLIB_NATIVE_EVENT_REDRAW);
 }
 
 static void native_reposition(GLFWwindow* window, int, int) {
@@ -159,6 +167,7 @@ RESULT crywn_native_create(CRYWNLIB_NATIVE_WINDOW** output, const CRYWNLIB_WINDO
     native->visible = crywn_native_is_visible(native);
     glfwSetWindowUserPointer(window, native);
     glfwSetWindowSizeCallback(window, native_resize);
+    glfwSetFramebufferSizeCallback(window, native_framebuffer_resize);
     glfwSetWindowCloseCallback(window, native_close_requested);
     glfwSetWindowPosCallback(window, native_reposition);
     glfwSetWindowRefreshCallback(window, native_refresh);
@@ -509,6 +518,14 @@ NUINT crywn_native_get_handles(CRYWNLIB_NATIVE_WINDOW* native, NINT* handles, NU
         HWND window = glfwGetWin32Window(native->window);
         if (window == 0) return 0;
         handles[0] = (NINT) window;
+        return 1;
+    }
+#endif
+#if defined(__APPLE__)
+    if (glfwGetPlatform() == GLFW_PLATFORM_COCOA) {
+        NINT window = crywn_glfw_cocoa_window(native->window);
+        if (window == 0) return 0;
+        handles[0] = window;
         return 1;
     }
 #endif

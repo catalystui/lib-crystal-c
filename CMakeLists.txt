@@ -212,6 +212,9 @@ if(CATALYST_CRYSTAL_BUILD_GLFW3_WINDOW)
     set_target_properties(glfw PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     configure_crywn_backend(glfw3 glfw)
     foreach(KIND shared static)
+        if(TARGET_PLATFORM_DARWIN)
+            target_sources(crywnlib_glfw3_${KIND} PRIVATE src/glfw3/crywnlib.darwin.mm)
+        endif()
         target_compile_definitions(crywnlib_glfw3_${KIND} PRIVATE
             CRYWNLIB_GLFW3_NULL=$<BOOL:${CATALYST_CRYSTAL_GLFW3_NULL}>
             CRYWNLIB_GLFW3_X11=$<BOOL:${GLFW_BUILD_X11}>
