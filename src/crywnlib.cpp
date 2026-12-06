@@ -37,7 +37,13 @@ enum {
     WINDOW_GLFW_GET_FRAMEBUFFER_SIZE,
     WINDOW_GLFW_PRESENT,
     WINDOW_GLFW_SET_VSYNC,
-    WINDOW_GLFW_PUMP = 0x23
+    WINDOW_GLFW_PUMP = 0x23,
+    WINDOW_GLFW_CONTEXT_ACQUIRE,
+    WINDOW_GLFW_CONTEXT_BIND,
+    WINDOW_GLFW_CONTEXT_SET_VSYNC,
+    WINDOW_GLFW_CONTEXT_PRESENT,
+    WINDOW_GLFW_CONTEXT_DETACH,
+    WINDOW_GLFW_CONTEXT_RELEASE
 };
 
 /* Only the associated thread touches native state. Readers copy this record without dispatch. */
@@ -51,6 +57,14 @@ struct WINDOW_STATE {
     BOOL minimized;
     BOOL maximized;
 };
+
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+/* Owner publishes before worker start and reclaims after worker join. */
+struct CRYWNLIB_GLFW_OPENGL_CONTEXT {
+    CRYWNLIB_NATIVE_WINDOW* native;
+    BOOL bound;
+};
+#endif
 
 struct CRYWNLIB_WINDOW {
     CRYWNLIB_WINDOW_OPTIONS options;
@@ -67,6 +81,9 @@ struct CRYWNLIB_WINDOW {
     BOOL failed_create;
 #if defined(CRYWNLIB_GLFW_OPENGL)
     BOOL opengl;
+#endif
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+    CRYWNLIB_GLFW_OPENGL_CONTEXT context;
 #endif
     PROCESS process;
     THREAD thread;
@@ -555,10 +572,16 @@ static RESULT window_execute(WINDOW_REQUEST* request) {
             arguments.cancel = FALSE;
             window_invoke(window, CRYWNLIB_WINDOW_EVENT_CLOSING, &arguments);
             if (arguments.cancel) return RESULT(STATUS_CODE_SUCCESS_NOOP, method, 0x04, 0);
+        #if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+            if (window->context.native != 0) return RESULT(STATUS_CODE_SUCCESS_NOOP, method, 0x06, 0);
+        #endif
             window_destroy(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x05, 0);
         }
         case WINDOW_EXIT:
+        #if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+            if (window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, method, 0x05, 0);
+        #endif
             window_destroy(window);
             return RESULT(STATUS_CODE_SUCCESS, method, 0x04, 0);
         default:
@@ -587,6 +610,9 @@ CATALYST_RESULT crywn_window_create(CRYWNLIB_WINDOW* window) {
 CATALYST_RESULT crywn_window_free(CRYWNLIB_WINDOW* window) {
     if (!crywn_native_is_host_thread()) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_FREE, 0x01, 0);
     if (window->busy) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_FREE, 0x02, 0);
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+    if (window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_FREE, 0x11, 0);
+#endif
     return window_release(window);
 }
 
@@ -940,6 +966,9 @@ CATALYST_RESULT crywn_glfw_window_create_opengl(CRYWNLIB_WINDOW* window) {
 
 CATALYST_RESULT crywn_glfw_opengl_make_current(CRYWNLIB_WINDOW* window) {
     if (!window_opengl_ready(window)) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_MAKE_CURRENT, 0x01, 0);
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+    if (window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_MAKE_CURRENT, 0x04, 0);
+#endif
     if (!crywn_native_opengl_make_current(window->native)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_MAKE_CURRENT, 0x02, 0);
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_MAKE_CURRENT, 0x03, 0);
 }
@@ -952,12 +981,18 @@ CATALYST_RESULT crywn_glfw_opengl_get_framebuffer_size(CRYWNLIB_WINDOW* window, 
 
 CATALYST_RESULT crywn_glfw_opengl_present(CRYWNLIB_WINDOW* window) {
     if (!window_opengl_ready(window)) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_PRESENT, 0x01, 0);
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+    if (window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_PRESENT, 0x04, 0);
+#endif
     if (!crywn_native_opengl_present(window->native)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_PRESENT, 0x02, 0);
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_PRESENT, 0x03, 0);
 }
 
 CATALYST_RESULT crywn_glfw_opengl_set_vsync(CRYWNLIB_WINDOW* window, CATALYST_BOOL enabled) {
     if (!window_opengl_ready(window)) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_SET_VSYNC, 0x01, 0);
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+    if (window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_SET_VSYNC, 0x05, 0);
+#endif
     if (!crywn_native_opengl_make_current(window->native)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_SET_VSYNC, 0x02, 0);
     if (!crywn_native_opengl_set_vsync(enabled)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_SET_VSYNC, 0x03, 0);
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_SET_VSYNC, 0x04, 0);
@@ -972,4 +1007,49 @@ CATALYST_RESULT crywn_glfw_opengl_pump(CRYWNLIB_WINDOW* window) {
     if (!status_code_is_success(work.status)) return RESULT(work.status, WINDOW_GLFW_PUMP, 0x04, work.detail);
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_PUMP, 0x05, 0);
 }
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+CATALYST_RESULT crywn_glfw_opengl_context_acquire(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT** context) {
+    *context = 0;
+    if (!window_opengl_ready(window) || window->context.native != 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_ACQUIRE, 0x01, 0);
+    if (!crywn_native_opengl_detach()) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_ACQUIRE, 0x02, 0);
+    window->context.bound = FALSE;
+    window->context.native = window->native;
+    *context = &window->context;
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_ACQUIRE, 0x03, 0);
+}
+
+CATALYST_RESULT crywn_glfw_opengl_context_bind(CRYWNLIB_GLFW_OPENGL_CONTEXT* context) {
+    if (context->bound) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_BIND, 0x01, 0);
+    if (!crywn_native_opengl_make_current(context->native)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_BIND, 0x02, 0);
+    context->bound = TRUE;
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_BIND, 0x03, 0);
+}
+
+CATALYST_RESULT crywn_glfw_opengl_context_set_vsync(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CATALYST_BOOL enabled) {
+    if (!context->bound) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_SET_VSYNC, 0x01, 0);
+    if (!crywn_native_opengl_set_vsync(enabled)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_SET_VSYNC, 0x02, 0);
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_SET_VSYNC, 0x03, 0);
+}
+
+CATALYST_RESULT crywn_glfw_opengl_context_present(CRYWNLIB_GLFW_OPENGL_CONTEXT* context) {
+    if (!context->bound) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_PRESENT, 0x01, 0);
+    if (!crywn_native_opengl_present(context->native)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_PRESENT, 0x02, 0);
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_PRESENT, 0x03, 0);
+}
+
+CATALYST_RESULT crywn_glfw_opengl_context_detach(CRYWNLIB_GLFW_OPENGL_CONTEXT* context) {
+    if (!context->bound) return RESULT(STATUS_CODE_SUCCESS_NOOP, WINDOW_GLFW_CONTEXT_DETACH, 0x01, 0);
+    if (!crywn_native_opengl_detach()) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_DETACH, 0x02, 0);
+    context->bound = FALSE;
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_DETACH, 0x03, 0);
+}
+
+CATALYST_RESULT crywn_glfw_opengl_context_release(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT* context) {
+    if (!window_opengl_ready(window) || window->context.native == 0) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_RELEASE, 0x01, 0);
+    if (context != &window->context) return RESULT(STATUS_CODE_ERROR_INVALID_ARGUMENT, WINDOW_GLFW_CONTEXT_RELEASE, 0x02, 1);
+    if (context->bound) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_RELEASE, 0x03, 0);
+    context->native = 0;
+    return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_RELEASE, 0x04, 0);
+}
+#endif
 #endif

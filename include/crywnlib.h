@@ -292,6 +292,30 @@ CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_get_time(CATALYST_ULONG* ticks, C
 /** Service one nonblocking turn of native events and dispatcher work on the owning thread. */
 CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_pump(CRYWNLIB_WINDOW* window);
 
+#if defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)
+/** A window context borrowed exclusively by one render thread. */
+typedef struct CRYWNLIB_GLFW_OPENGL_CONTEXT CRYWNLIB_GLFW_OPENGL_CONTEXT;
+
+/** Lend the native OpenGL context to one render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_acquire(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT** context);
+
+/** Bind the borrowed context on the render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_bind(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Request a swap interval on the bound render context. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_set_vsync(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CATALYST_BOOL enabled);
+
+/** Present the borrowed context's framebuffer. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_present(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Detach the borrowed context from the render thread. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_detach(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+/** Return the detached context to the owner after rendering has joined. */
+CRYWNLIB_API CATALYST_RESULT crywn_glfw_opengl_context_release(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+
+#endif
+
 #ifdef __cplusplus
 } /* extern C */
 #endif

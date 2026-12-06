@@ -334,6 +334,42 @@ inline RESULT glfw_opengl_pump(WINDOW* window) {
     return ::crywn_glfw_opengl_pump(window);
 }
 
+#if defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)
+/** A window context borrowed exclusively by one render thread. */
+typedef ::CRYWNLIB_GLFW_OPENGL_CONTEXT GLFW_OPENGL_CONTEXT;
+
+/** Lend the native OpenGL context to one render thread. */
+inline RESULT glfw_opengl_context_acquire(WINDOW* window, GLFW_OPENGL_CONTEXT** context) {
+    return ::crywn_glfw_opengl_context_acquire(window, context);
+}
+
+/** Bind the borrowed context on the render thread. */
+inline RESULT glfw_opengl_context_bind(GLFW_OPENGL_CONTEXT* context) {
+    return ::crywn_glfw_opengl_context_bind(context);
+}
+
+/** Request a swap interval on the bound render context. */
+inline RESULT glfw_opengl_context_set_vsync(GLFW_OPENGL_CONTEXT* context, BOOL enabled) {
+    return ::crywn_glfw_opengl_context_set_vsync(context, enabled);
+}
+
+/** Present the borrowed context's framebuffer. */
+inline RESULT glfw_opengl_context_present(GLFW_OPENGL_CONTEXT* context) {
+    return ::crywn_glfw_opengl_context_present(context);
+}
+
+/** Detach the borrowed context from the render thread. */
+inline RESULT glfw_opengl_context_detach(GLFW_OPENGL_CONTEXT* context) {
+    return ::crywn_glfw_opengl_context_detach(context);
+}
+
+/** Return the detached context to the owner after rendering has joined. */
+inline RESULT glfw_opengl_context_release(WINDOW* window, GLFW_OPENGL_CONTEXT* context) {
+    return ::crywn_glfw_opengl_context_release(window, context);
+}
+
+#endif
+
 } /* namespace window */
 } /* namespace catalyst */
 #endif /* CRYWNLIB_HPP */

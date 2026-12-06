@@ -187,6 +187,15 @@ CATALYST_BOOL crywn_native_opengl_make_current(CRYWNLIB_NATIVE_WINDOW* native) {
     return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
 }
 
+#if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
+CATALYST_BOOL crywn_native_opengl_detach() {
+    glfwGetError(0);
+    glfwMakeContextCurrent(0);
+    return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
+}
+
+#endif
+
 CATALYST_BOOL crywn_native_opengl_get_framebuffer_size(CRYWNLIB_NATIVE_WINDOW* native, UINT* width, UINT* height) {
     int nativeWidth = 0;
     int nativeHeight = 0;

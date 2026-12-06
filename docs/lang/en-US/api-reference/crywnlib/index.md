@@ -99,6 +99,7 @@ Bind the window’s OpenGL context for subsequent drawing on the owning thread.
 | `0x821E0100` | Invalid state | Require an active OpenGL window and owning thread | — |
 | `0x8A1E0200` | Dependency failure | Bind the GLFW context | — |
 | `0x001E0300` | Success | Complete context binding | — |
+| `0x821E0400` | Invalid state | Reject the owner operation during a context loan | — |
 
 ### crywn_glfw_opengl_get_framebuffer_size
 
@@ -145,6 +146,7 @@ Swap the OpenGL buffers for the window.
 | `0x82200100` | Invalid state | Require an active OpenGL window and owning thread | — |
 | `0x8A200200` | Dependency failure | Swap the GLFW buffers | — |
 | `0x00200300` | Success | Complete the buffer swap | — |
+| `0x82200400` | Invalid state | Reject the owner operation during a context loan | — |
 
 ### crywn_glfw_opengl_set_vsync
 
@@ -169,6 +171,7 @@ Make the window’s context current and request a swap interval. Driver and comp
 | `0x8A210200` | Dependency failure | Bind the context | — |
 | `0x8A210300` | Dependency failure | Request the swap interval | — |
 | `0x00210400` | Success | Submit the swap interval request | — |
+| `0x82210500` | Invalid state | Reject the owner operation during a context loan | — |
 
 ### crywn_glfw_opengl_get_time
 
@@ -218,3 +221,156 @@ Service native events and the window’s dispatcher without waiting. Native clos
 | `0x00230300` | Success | Observe closure while pumping events | — |
 | `0xSS2304DD` | Preserved Core status | Poll dispatcher work | Preserved detail |
 | `0x00230500` | Success | Complete the nonblocking turn | — |
+
+### CRYWNLIB_GLFW_OPENGL_CONTEXT
+
+On x86-64 Linux with the GLFW backend, an opaque loan of one window's native OpenGL context to one designated render thread. Crystal owns the storage. The owner acquires before worker start and releases only after joining the worker; the worker alone accesses the handle between start and join. Do not change the worker's current context via other APIs during the loan.
+
+The window owner continues to pump events and query framebuffer dimensions. Owner-side context binding, present, and VSync reject a borrowed context. A close request still invokes closing subscribers but cannot destroy the window during the loan (`0x010C0600` if uncancelled); exit (`0x820D0500`) and free (`0x82031100`) reject early teardown. Cancel a native close and signal the worker to stop; detach, join, release, then exit and free. If the worker cannot detach, the owner cannot force destruction through this contract.
+
+```c
+typedef struct CRYWNLIB_GLFW_OPENGL_CONTEXT CRYWNLIB_GLFW_OPENGL_CONTEXT;
+```
+
+**C++ equivalent:** `catalyst::window::GLFW_OPENGL_CONTEXT`
+
+### crywn_glfw_opengl_context_acquire
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_acquire(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT** context);
+```
+
+Acquire on the owner thread before starting the worker. The owner’s current GLFW context is detached; prepare for that side effect before calling. Only one loan can be active per window.
+
+**Parameters:**
+
+- **window:** Live OpenGL window on its owning thread.
+- **context:** Writable result pointer. Receives a borrowed handle on success or null on failure.
+
+**Context:** `0x24`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x82240100` | Invalid state | Require an active unborrowed OpenGL window | — |
+| `0x8A240200` | Dependency failure | Detach the owner’s current context | — |
+| `0x00240300` | Success | Publish the loan handle | — |
+
+
+### crywn_glfw_opengl_context_bind
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_bind(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+```
+
+Bind the borrowed native context on the designated render thread. The worker must keep this GLFW context current before setting the swap interval or presenting.
+
+**Parameters:**
+
+- **context:** Active loan handle, not already bound.
+
+**Context:** `0x25`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x82250100` | Invalid state | Reject a second bind without detaching | — |
+| `0x8A250200` | Dependency failure | Bind the native context | — |
+| `0x00250300` | Success | Bind the context on the render thread | — |
+
+
+### crywn_glfw_opengl_context_set_vsync
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_set_vsync(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CATALYST_BOOL enabled);
+```
+
+Set the swap interval for the bound rendering context. Success indicates the request was accepted, not that the platform honors it.
+
+**Parameters:**
+
+- **context:** Active loan handle bound on the designated render thread.
+- **enabled:** True requests one refresh per swap; false requests no synchronization.
+
+**Context:** `0x26`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x82260100` | Invalid state | Require a bound render context | — |
+| `0x8A260200` | Dependency failure | Request the GLFW swap interval | — |
+| `0x00260300` | Success | Submit the interval request | — |
+
+
+### crywn_glfw_opengl_context_present
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_present(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+```
+
+Swap buffers from the designated render thread with the borrowed context current.
+
+**Parameters:**
+
+- **context:** Active loan handle bound on the designated render thread.
+
+**Context:** `0x27`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x82270100` | Invalid state | Require a bound render context | — |
+| `0x8A270200` | Dependency failure | Swap GLFW buffers | — |
+| `0x00270300` | Success | Complete the buffer swap | — |
+
+
+### crywn_glfw_opengl_context_detach
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_detach(CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+```
+
+Detach before the designated render thread exits. On failure the loan is still marked bound; the worker may retry while it owns the context.
+
+**Parameters:**
+
+- **context:** Active loan handle; detach only from its designated render thread.
+
+**Context:** `0x28`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x01280100` | Success, no operation | Skip detaching an unbound context | — |
+| `0x8A280200` | Dependency failure | Detach the native context | — |
+| `0x00280300` | Success | Clear the bound state | — |
+
+
+### crywn_glfw_opengl_context_release
+
+```c
+CATALYST_RESULT crywn_glfw_opengl_context_release(CRYWNLIB_WINDOW* window, CRYWNLIB_GLFW_OPENGL_CONTEXT* context);
+```
+
+Return the loan only after the worker has stopped and been joined, or if it was never started. A still-bound loan is not released. Successful release invalidates the handle.
+
+**Parameters:**
+
+- **window:** Live OpenGL window on its owning thread.
+- **context:** Active loan obtained from the window.
+
+**Context:** `0x29`
+
+**Results:**
+
+| Result | Status | Operation | Detail |
+| --- | --- | --- | --- |
+| `0x82290100` | Invalid state | Require an active loan on the owning thread | — |
+| `0x81290201` | Invalid argument | Match the handle to the window | Argument 1 |
+| `0x82290300` | Invalid state | Require a detached context | — |
+| `0x00290400` | Success | End the loan | — |
