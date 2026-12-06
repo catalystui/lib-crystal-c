@@ -201,6 +201,28 @@ CATALYST_BOOL crywn_native_opengl_detach() {
     return glfwGetError(0) == GLFW_NO_ERROR ? CATALYST_TRUE : CATALYST_FALSE;
 }
 
+CRYWNLIB_GLFW_OPENGL_PROC crywn_native_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC selector) {
+    switch (selector) {
+        case CRYWNLIB_GLFW_OPENGL_PROC_GET_INTEGER: return glfwGetProcAddress("glGetIntegerv");
+        case CRYWNLIB_GLFW_OPENGL_PROC_ENABLE: return glfwGetProcAddress("glEnable");
+        case CRYWNLIB_GLFW_OPENGL_PROC_CHECK_FRAMEBUFFER_STATUS: return glfwGetProcAddress("glCheckFramebufferStatus");
+        case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK: return glfwGetProcAddress("glDebugMessageCallback");
+        case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL: return glfwGetProcAddress("glDebugMessageControl");
+        case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB: return glfwGetProcAddress("glDebugMessageCallbackARB");
+        case CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB: return glfwGetProcAddress("glDebugMessageControlARB");
+        default: return 0;
+    }
+}
+
+CATALYST_BOOL crywn_native_opengl_has_debug_extension(CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION selector) {
+    switch (selector) {
+        case CRYWNLIB_GLFW_OPENGL_EXTENSION_KHR_DEBUG: return glfwExtensionSupported("GL_KHR_debug") == GLFW_TRUE ? TRUE : FALSE;
+        case CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_DEBUG_OUTPUT: return glfwExtensionSupported("GL_ARB_debug_output") == GLFW_TRUE ? TRUE : FALSE;
+        case CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_FRAMEBUFFER_OBJECT: return glfwExtensionSupported("GL_ARB_framebuffer_object") == GLFW_TRUE ? TRUE : FALSE;
+        default: return FALSE;
+    }
+}
+
 #endif
 
 CATALYST_BOOL crywn_native_opengl_get_framebuffer_size(CRYWNLIB_NATIVE_WINDOW* native, UINT* width, UINT* height) {

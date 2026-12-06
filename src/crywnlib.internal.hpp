@@ -81,6 +81,8 @@ catalyst::BOOL crywn_native_opengl_set_vsync(catalyst::BOOL enabled);
 #endif
 #if defined(CRYWNLIB_GLFW_OPENGL_LOAN)
 catalyst::BOOL crywn_native_opengl_detach();
+CRYWNLIB_GLFW_OPENGL_PROC crywn_native_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC selector);
+catalyst::BOOL crywn_native_opengl_has_debug_extension(CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION selector);
 #endif
 
 #endif

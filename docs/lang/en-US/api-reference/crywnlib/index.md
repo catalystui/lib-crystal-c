@@ -332,6 +332,80 @@ Bind the borrowed native context on the designated render thread. The worker mus
 | `0x00250300` | Success | Bind the context on the render thread | — |
 
 
+### CRYWNLIB_GLFW_OPENGL_PROC
+
+A native function pointer with its signature erased. Cast it to the entry point's exact native signature and calling convention before invoking it. The resolved pointer is borrowed for the originating bound context and must not be used after detach. Different contexts can resolve different pointers.
+
+```c
+typedef void (*CRYWNLIB_GLFW_OPENGL_PROC)(void);
+```
+
+**C++ equivalent:** `catalyst::window::GLFW_OPENGL_PROC`.
+
+### CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC
+
+A byte selector for GL diagnostic proc lookup. Crystal accepts only the named selector values; the caller supplies no string.
+
+```c
+typedef CATALYST_BYTE CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC;
+```
+
+`CRYWNLIB_GLFW_OPENGL_PROC_GET_INTEGER` (`0x01`): `glGetIntegerv`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_ENABLE` (`0x02`): `glEnable`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_CHECK_FRAMEBUFFER_STATUS` (`0x03`): `glCheckFramebufferStatus`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK` (`0x04`): `glDebugMessageCallback`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL` (`0x05`): `glDebugMessageControl`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB` (`0x06`): `glDebugMessageCallbackARB`.  
+`CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB` (`0x07`): `glDebugMessageControlARB`.  
+**C++ equivalent:** `catalyst::window::GLFW_OPENGL_DIAGNOSTIC_PROC` and corresponding `GLFW_OPENGL_PROC_*` constants.
+
+### CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION
+
+A byte selector for a GL extension used by diagnostics.
+
+```c
+typedef CATALYST_BYTE CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION;
+```
+
+`CRYWNLIB_GLFW_OPENGL_EXTENSION_KHR_DEBUG` (`0x01`): `GL_KHR_debug`.  
+`CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_DEBUG_OUTPUT` (`0x02`): `GL_ARB_debug_output`.  
+`CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_FRAMEBUFFER_OBJECT` (`0x03`): `GL_ARB_framebuffer_object`.  
+**C++ equivalent:** `catalyst::window::GLFW_OPENGL_DEBUG_EXTENSION` and corresponding `GLFW_OPENGL_EXTENSION_*` constants.
+
+### crywn_glfw_opengl_get_diagnostic_proc
+
+Resolves a fixed proc with GLFW on the thread that bound the borrowed context. This does not check whether an extension or core version supports the proc and does not call any GL entry point.
+
+```c
+CRYWNLIB_GLFW_OPENGL_PROC crywn_glfw_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC selector);
+```
+
+**Parameters:**  
+`context`: Live borrowed context; use only on its render thread. When bound, this context must be current on that thread.  
+`selector`: A [diagnostic proc selector](#crywnlib_glfw_opengl_diagnostic_proc).
+
+**Returns:** Borrowed native function pointer, or null if unbound, unresolved, or the selector is unknown.
+
+**See Also:** [crywn_glfw_opengl_has_debug_extension](#crywn_glfw_opengl_has_debug_extension).  
+**C++ equivalent:** `catalyst::window::glfw_opengl_get_diagnostic_proc`.
+
+### crywn_glfw_opengl_has_debug_extension
+
+Queries a fixed extension with GLFW without changing diagnostic state. A core OpenGL feature can exist even if it is not advertised as an extension.
+
+```c
+CATALYST_BOOL crywn_glfw_opengl_has_debug_extension(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION selector);
+```
+
+**Parameters:**  
+`context`: Live borrowed context; use only on its render thread. When bound, this context must be current on that thread.  
+`selector`: A [debug extension selector](#crywnlib_glfw_opengl_debug_extension).
+
+**Returns:** True if the current context advertises the extension; false if unbound, unavailable, or the selector is unknown.
+
+**See Also:** [crywn_glfw_opengl_get_diagnostic_proc](#crywn_glfw_opengl_get_diagnostic_proc).  
+**C++ equivalent:** `catalyst::window::glfw_opengl_has_debug_extension`.
+
 ### crywn_glfw_opengl_context_set_vsync
 
 ```c

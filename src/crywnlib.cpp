@@ -1048,6 +1048,16 @@ CATALYST_RESULT crywn_glfw_opengl_context_bind(CRYWNLIB_GLFW_OPENGL_CONTEXT* con
     return RESULT(STATUS_CODE_SUCCESS, WINDOW_GLFW_CONTEXT_BIND, 0x03, 0);
 }
 
+CRYWNLIB_GLFW_OPENGL_PROC crywn_glfw_opengl_get_diagnostic_proc(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC selector) {
+    if (!context->bound) return 0;
+    return crywn_native_opengl_get_diagnostic_proc(selector);
+}
+
+CATALYST_BOOL crywn_glfw_opengl_has_debug_extension(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION selector) {
+    if (!context->bound) return FALSE;
+    return crywn_native_opengl_has_debug_extension(selector);
+}
+
 CATALYST_RESULT crywn_glfw_opengl_context_set_vsync(CRYWNLIB_GLFW_OPENGL_CONTEXT* context, CATALYST_BOOL enabled) {
     if (!context->bound) return RESULT(STATUS_CODE_ERROR_INVALID_STATE, WINDOW_GLFW_CONTEXT_SET_VSYNC, 0x01, 0);
     if (!crywn_native_opengl_set_vsync(enabled)) return RESULT(STATUS_CODE_ERROR_DEPENDENCY_FAILURE, WINDOW_GLFW_CONTEXT_SET_VSYNC, 0x02, 0);

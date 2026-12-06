@@ -351,6 +351,21 @@ inline RESULT glfw_opengl_pump(WINDOW* window) {
 #if (defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(__ANDROID__)) || (defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (defined(__aarch64__) || defined(__arm64__)))
 /** A window context borrowed exclusively by one render thread. */
 typedef ::CRYWNLIB_GLFW_OPENGL_CONTEXT GLFW_OPENGL_CONTEXT;
+typedef ::CRYWNLIB_GLFW_OPENGL_PROC GLFW_OPENGL_PROC;
+typedef ::CRYWNLIB_GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_DIAGNOSTIC_PROC;
+typedef ::CRYWNLIB_GLFW_OPENGL_DEBUG_EXTENSION GLFW_OPENGL_DEBUG_EXTENSION;
+
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_GET_INTEGER = CRYWNLIB_GLFW_OPENGL_PROC_GET_INTEGER;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_ENABLE = CRYWNLIB_GLFW_OPENGL_PROC_ENABLE;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_CHECK_FRAMEBUFFER_STATUS = CRYWNLIB_GLFW_OPENGL_PROC_CHECK_FRAMEBUFFER_STATUS;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK = CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL = CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB = CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CALLBACK_ARB;
+const GLFW_OPENGL_DIAGNOSTIC_PROC GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB = CRYWNLIB_GLFW_OPENGL_PROC_DEBUG_MESSAGE_CONTROL_ARB;
+
+const GLFW_OPENGL_DEBUG_EXTENSION GLFW_OPENGL_EXTENSION_KHR_DEBUG = CRYWNLIB_GLFW_OPENGL_EXTENSION_KHR_DEBUG;
+const GLFW_OPENGL_DEBUG_EXTENSION GLFW_OPENGL_EXTENSION_ARB_DEBUG_OUTPUT = CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_DEBUG_OUTPUT;
+const GLFW_OPENGL_DEBUG_EXTENSION GLFW_OPENGL_EXTENSION_ARB_FRAMEBUFFER_OBJECT = CRYWNLIB_GLFW_OPENGL_EXTENSION_ARB_FRAMEBUFFER_OBJECT;
 
 /** Lend the native OpenGL context to one render thread. */
 inline RESULT glfw_opengl_context_acquire(WINDOW* window, GLFW_OPENGL_CONTEXT** context) {
@@ -360,6 +375,16 @@ inline RESULT glfw_opengl_context_acquire(WINDOW* window, GLFW_OPENGL_CONTEXT** 
 /** Bind the borrowed context on the render thread. */
 inline RESULT glfw_opengl_context_bind(GLFW_OPENGL_CONTEXT* context) {
     return ::crywn_glfw_opengl_context_bind(context);
+}
+
+/** Find a fixed diagnostic entry point for the current borrowed context. */
+inline GLFW_OPENGL_PROC glfw_opengl_get_diagnostic_proc(GLFW_OPENGL_CONTEXT* context, GLFW_OPENGL_DIAGNOSTIC_PROC selector) {
+    return ::crywn_glfw_opengl_get_diagnostic_proc(context, selector);
+}
+
+/** Query a fixed debug extension for the current borrowed context. */
+inline BOOL glfw_opengl_has_debug_extension(GLFW_OPENGL_CONTEXT* context, GLFW_OPENGL_DEBUG_EXTENSION selector) {
+    return ::crywn_glfw_opengl_has_debug_extension(context, selector);
 }
 
 /** Request a swap interval on the bound render context. */
