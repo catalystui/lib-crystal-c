@@ -115,7 +115,7 @@ foreach(KIND shared static)
     add_library(Catalyst::crydp_${KIND} ALIAS ${TARGET_NAME})
 endforeach()
 
-option(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW "Build the window backend using a supplied GLFW 3.4 library" OFF)
+option(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW "Build the window backend using a supplied GLFW 3.4 library" ON)
 if(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW)
     if(NOT TARGET glfw)
         find_package(glfw3 3.4 CONFIG REQUIRED)
@@ -215,12 +215,12 @@ endif()
 
 option(CATALYST_CRYSTAL_BUILD_TESTS "Build Crystal's standalone verification programs" ${PROJECT_IS_TOP_LEVEL})
 if(CATALYST_CRYSTAL_BUILD_TESTS)
-    define_test_executables(
-        STATIC_DEPENDS
-            crydplib_static
-        SHARED_DEPENDS
-            crydplib_shared
-    )
+    add_executable(test_crydplib test/test_crydplib.cpp)
+    configure_target(NAME test_crydplib TARGETS test_crydplib FOLDER "test" DEPENDS crydplib_static)
+    if(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW)
+        add_executable(example_glfw test/example_glfw.cpp)
+        configure_target(NAME example_glfw TARGETS example_glfw FOLDER "test" DEPENDS crywnlib_glfw3_static)
+    endif()
     if(TARGET_PLATFORM_WIN32)
         target_link_libraries(test_crydplib PRIVATE user32)
     elseif(TARGET_PLATFORM_DARWIN)
