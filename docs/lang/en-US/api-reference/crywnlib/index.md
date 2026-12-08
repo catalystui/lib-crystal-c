@@ -5,7 +5,7 @@ Portable logical windows, native event delivery and synchronous thread-affine wi
 **C Header:** `crywnlib.h`\
 **C++ Header:** `crywnlib.hpp`\
 **Namespace:** `catalyst::window`\
-**Library:** `crywn_glfw3`\
+**Library:** `CRYWNLIB.GLFW`\
 **Dependencies:** Core CATTRLIB and CATMMLIB, Crystal CRYDPLIB, and GLFW 3.4.
 
 ## Usage Notes

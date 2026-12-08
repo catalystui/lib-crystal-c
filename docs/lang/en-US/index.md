@@ -87,7 +87,7 @@ The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to
 | Module | Static | Shared |
 | --- | --- | --- |
 | CRYDPLIB | `Catalyst::crydp_static` | `Catalyst::crydp_shared` |
-| CRYWNLIB (GLFW) | `Catalyst::crywn_glfw3_static` | `Catalyst::crywn_glfw3_shared` |
+| CRYWNLIB (`CRYWNLIB.GLFW`) | `Catalyst::crywn_glfw3_static` | `Catalyst::crywn_glfw3_shared` |
 
 When Crystal is added as a source dependency, these targets propagate the public include directory, Core's target configuration, and shared-library import definitions. Choose a consistent static or shared dependency chain.
 
