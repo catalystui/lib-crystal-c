@@ -25,7 +25,7 @@ Crystal is focused on windowing, not rendering or higher-level UI components. It
 ## Development Status
 
 > [!NOTE]
-> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; window creation and native Wayland display discovery are not yet implemented. API and ABI stability are not guaranteed.
+> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB provides display discovery, and the optional GLFW 3.4 backend implements CRYWNLIB. Native Wayland display discovery remains in development. API and ABI stability are not guaranteed.
 
 ## Getting Started
 
@@ -50,6 +50,8 @@ The shared presets define target-specific compiler and platform configurations. 
 ```powershell
 cmake --preset aclang17-darwin24.6-arm64
 ```
+
+Enable `CATALYST_CRYSTAL_BUILD_GLFW_WINDOW` with a supplied GLFW 3.4 target or installed package. Link `Catalyst::crywn_glfw3_static` or `Catalyst::crywn_glfw3_shared` for window operations.
 
 CRYDPLIB provides display snapshots and EDID operations. Linux builds additionally consume Aether's ATHIDLIB for display-server identification and Core's CATCVLIB when X11 capture is enabled. CMake reuses parent-provided dependency targets or retrieves pinned revisions. Preset availability depends on the host and installed toolchain; the presence of a preset does not imply verified runtime support.
 

@@ -28,7 +28,7 @@
 Crystal implements Layer 2: Window of the CatalystUI model. It exposes portable windowing and system interaction contracts using Core's foundational representations. CRYDPLIB provides display discovery and EDID operations without depending on a windowing toolkit. Rendering and higher-level UI components belong to other layers.
 
 > [!NOTE]
-> Crystal is in early development (1.0.0-alpha.1). CRYDPLIB is implemented; window creation and native Wayland display discovery are not yet implemented. API and ABI stability are not guaranteed.
+> Crystal is in early development (1.0.0-alpha.1). The optional GLFW 3.4 backend implements CRYWNLIB. Native Wayland display discovery remains in development. API and ABI stability are not guaranteed.
 
 ## Libraries
 
@@ -80,13 +80,14 @@ Alternatively, select an installed Core package for a compatible target, configu
 cmake --preset aclang17-darwin24.6-arm64 -DCATALYST_CRYSTAL_USE_INSTALLED_CORE=ON -DCMAKE_PREFIX_PATH="/path/to/core/package"
 ```
 
-The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. Crystal does not depend on GLFW or SDL.
+The shared `CATALYST_CORE_REVISION` cache variable allows a consuming project to select one source revision throughout its build graph. CRYDPLIB links the matching Core allocation and text encoding libraries, plus CATCVLIB when X11 capture is compiled. On Linux it also links ATHIDLIB for display-server identification. Aether reuses the same Core targets; `CATALYST_AETHER_REVISION` selects its source revision. Parent-provided `Catalyst::athid_static` and `Catalyst::athid_shared` take precedence over fetching Aether. Enable `CATALYST_CRYSTAL_BUILD_GLFW_WINDOW` to build [CRYWNLIB](api-reference/crywnlib/index.md) with a supplied GLFW 3.4 target or installed package.
 
 ### Consuming Crystal
 
 | Module | Static | Shared |
 | --- | --- | --- |
 | CRYDPLIB | `Catalyst::crydp_static` | `Catalyst::crydp_shared` |
+| CRYWNLIB (GLFW) | `Catalyst::crywn_glfw3_static` | `Catalyst::crywn_glfw3_shared` |
 
 When Crystal is added as a source dependency, these targets propagate the public include directory, Core's target configuration, and shared-library import definitions. Choose a consistent static or shared dependency chain.
 

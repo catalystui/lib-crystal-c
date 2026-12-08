@@ -124,7 +124,7 @@ typedef void (*CRYWNLIB_WINDOW_NATIVE_HANDLES_READER)(CATMMLIB_POINTERW context,
 /** Receives a window-owned display snapshot or null for ordinary absence. */
 typedef void (*CRYWNLIB_WINDOW_DISPLAY_READER)(CATMMLIB_POINTERW context, const CRYDPLIB_DISPLAY* display);
 
-/* See the draft window contracts in the API Reference for shared lifecycle and thread requirements. */
+/* See the CRYWNLIB contracts in the API Reference for shared lifecycle and thread requirements. */
 
 /* -------------------------------------------------------------------------------------------------
  * C API :: LIFETIME OPERATIONS
