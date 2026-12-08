@@ -117,7 +117,100 @@ endforeach()
 
 option(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW "Build the window backend using a supplied GLFW 3.4 library" OFF)
 if(CATALYST_CRYSTAL_BUILD_GLFW_WINDOW)
-    add_subdirectory(src/glfw)
+    if(NOT TARGET glfw)
+        find_package(glfw3 3.4 CONFIG REQUIRED)
+    endif()
+    if(TARGET_PLATFORM_DARWIN)
+        set(CRYWNLIB_PLATFORM_SOURCE src/glfw/crywnlib.darwin.mm)
+    elseif(TARGET_PLATFORM_WIN32)
+        set(CRYWNLIB_PLATFORM_SOURCE src/glfw/crywnlib.win32.cpp)
+    elseif(TARGET_PLATFORM_LINUX)
+        set(CRYWNLIB_PLATFORM_SOURCE src/glfw/crywnlib.linux.cpp)
+    endif()
+    if(TARGET_PLATFORM_LINUX)
+        get_target_property(CRYWNLIB_GLFW_IMPORTED glfw IMPORTED)
+        if(CRYWNLIB_GLFW_IMPORTED)
+            include(CheckFunctionExists)
+            include(CMakePushCheckState)
+            cmake_push_check_state(RESET)
+            set(CMAKE_REQUIRED_LIBRARIES glfw)
+            check_function_exists(glfwGetX11Window CRYWNLIB_GLFW_HAS_X11)
+            check_function_exists(glfwGetWaylandWindow CRYWNLIB_GLFW_HAS_WAYLAND)
+            cmake_pop_check_state()
+        else()
+            get_target_property(CRYWNLIB_GLFW_DEFINITIONS glfw COMPILE_DEFINITIONS)
+            if("_GLFW_X11" IN_LIST CRYWNLIB_GLFW_DEFINITIONS)
+                set(CRYWNLIB_GLFW_HAS_X11 ON)
+            endif()
+            if("_GLFW_WAYLAND" IN_LIST CRYWNLIB_GLFW_DEFINITIONS)
+                set(CRYWNLIB_GLFW_HAS_WAYLAND ON)
+            endif()
+        endif()
+    endif()
+
+    add_library(crywnlib_glfw3_shared SHARED)
+    add_library(crywnlib_glfw3_static STATIC)
+    configure_target(
+        TARGETS crywnlib_glfw3_shared crywnlib_glfw3_static
+        SOURCES
+            src/glfw/crywnlib.cpp
+            src/glfw/crywnlib.internal.hpp
+            ${CRYWNLIB_PLATFORM_SOURCE}
+    )
+    set(CRYWNLIB_WINDOW_NAME "CRYWNLIB.GLFW")
+    set(CRYWNLIB_WINDOW_ABI "${METADATA_VERSION_MAJOR}.${METADATA_VERSION_MINOR}")
+    set(CRYWNLIB_WINDOW_VERSION "${CRYWNLIB_WINDOW_ABI}.${METADATA_VERSION_PATCH}")
+    set_target_properties(crywnlib_glfw3_shared crywnlib_glfw3_static PROPERTIES OUTPUT_NAME "${CRYWNLIB_WINDOW_NAME}" PREFIX "")
+    if(TARGET_PLATFORM_WIN32)
+        set_target_properties(crywnlib_glfw3_shared PROPERTIES IMPORT_PREFIX "")
+        if(MSVC)
+            # Keep the import library distinct from the static .lib in the same directory.
+            set_target_properties(crywnlib_glfw3_shared PROPERTIES IMPORT_SUFFIX ".dll.lib")
+            set(CONFIGURE_OUTPUT_NAME "${CRYWNLIB_WINDOW_NAME}")
+            set(CONFIGURE_DLL_NAME "${CRYWNLIB_WINDOW_NAME}")
+            set(CONFIGURE_LIBRARY_VERSION "${CRYWNLIB_WINDOW_VERSION}")
+            configure_file("${PROJECT_SOURCE_DIR}/cmake/CMakeVersion.rc.in" "crywnlib_glfw3.rc")
+            target_sources(crywnlib_glfw3_shared PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/crywnlib_glfw3.rc")
+        endif()
+    else()
+        # Runtime ABI links live beside the binary; the development link lives in lib/.
+        if(TARGET_PLATFORM_DARWIN)
+            set(CRYWNLIB_RUNTIME_SUFFIX ".${CRYWNLIB_WINDOW_VERSION}.dylib")
+            set(CRYWNLIB_ABI_NAME "${CRYWNLIB_WINDOW_NAME}.${CRYWNLIB_WINDOW_ABI}.dylib")
+            target_link_options(crywnlib_glfw3_shared PRIVATE
+                "LINKER:-install_name,@rpath/${CRYWNLIB_ABI_NAME}"
+                "LINKER:-compatibility_version,${CRYWNLIB_WINDOW_ABI}"
+                "LINKER:-current_version,${CRYWNLIB_WINDOW_VERSION}"
+            )
+        else()
+            set(CRYWNLIB_RUNTIME_SUFFIX ".so.${CRYWNLIB_WINDOW_VERSION}")
+            set(CRYWNLIB_ABI_NAME "${CRYWNLIB_WINDOW_NAME}.so.${CRYWNLIB_WINDOW_ABI}")
+            target_link_options(crywnlib_glfw3_shared PRIVATE "LINKER:-soname,${CRYWNLIB_ABI_NAME}")
+        endif()
+        set(CRYWNLIB_LINKER_NAME "${CRYWNLIB_WINDOW_NAME}${CMAKE_SHARED_LIBRARY_SUFFIX}")
+        set_target_properties(crywnlib_glfw3_shared PROPERTIES
+            SUFFIX "${CRYWNLIB_RUNTIME_SUFFIX}" NO_SONAME TRUE
+            CATALYST_ABI_NAME "${CRYWNLIB_ABI_NAME}" CATALYST_LINKER_NAME "${CRYWNLIB_LINKER_NAME}"
+        )
+        add_custom_command(TARGET crywnlib_glfw3_shared POST_BUILD
+            BYPRODUCTS "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${CRYWNLIB_ABI_NAME}" "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/${CRYWNLIB_LINKER_NAME}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}"
+            COMMAND ${CMAKE_COMMAND} -E create_symlink "$<TARGET_FILE_NAME:crywnlib_glfw3_shared>" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${CRYWNLIB_ABI_NAME}"
+            COMMAND ${CMAKE_COMMAND} -E create_symlink "../${CRYWNLIB_ABI_NAME}" "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/${CRYWNLIB_LINKER_NAME}"
+            VERBATIM
+        )
+    endif()
+    target_compile_definitions(crywnlib_glfw3_shared PRIVATE CRYWNLIB_EXPORTS INTERFACE CRYWNLIB_USE_DLL)
+    foreach(KIND shared static)
+        set(TARGET_NAME "crywnlib_glfw3_${KIND}")
+        target_include_directories(${TARGET_NAME} PUBLIC "${PROJECT_SOURCE_DIR}/include")
+        target_link_libraries(${TARGET_NAME} PUBLIC Catalyst::catalyst Catalyst::crydp_${KIND} Catalyst::cattr_${KIND})
+        target_link_libraries(${TARGET_NAME} PRIVATE glfw)
+        if(TARGET_PLATFORM_LINUX)
+            target_compile_definitions(${TARGET_NAME} PRIVATE CRYWNLIB_GLFW_X11=$<BOOL:${CRYWNLIB_GLFW_HAS_X11}> CRYWNLIB_GLFW_WAYLAND=$<BOOL:${CRYWNLIB_GLFW_HAS_WAYLAND}>)
+        endif()
+        add_library(Catalyst::crywn_glfw3_${KIND} ALIAS ${TARGET_NAME})
+    endforeach()
 endif()
 
 option(CATALYST_CRYSTAL_BUILD_TESTS "Build Crystal's standalone verification programs" ${PROJECT_IS_TOP_LEVEL})
